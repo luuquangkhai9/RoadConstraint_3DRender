@@ -4,23 +4,24 @@
 #   powershell -ExecutionPolicy Bypass -File road_geometry\server\pull_from_server.ps1                 # mọi kết quả + log + cấu hình (không checkpoint)
 #   powershell -ExecutionPolicy Bypass -File road_geometry\server\pull_from_server.ps1 -ClipsOnly      # chỉ clips/
 #   powershell -ExecutionPolicy Bypass -File road_geometry\server\pull_from_server.ps1 -Checkpoints    # checkpoint cuối, đã bỏ trạng thái optimizer
-#   ... -Checkpoints -Runs "base e3"                                                       # chỉ một số model
+#   ... -Checkpoints -Runs "base r16"                                                      # chỉ một số model
 #   powershell -ExecutionPolicy Bypass -File road_geometry\server\pull_from_server.ps1 -ClipsRaw -Runs base   # ảnh render từng frame (clips_raw/) của 1 model
-#   ... -ClipsRaw -Runs "e2" -Cameras "front_camera back_camera" -NoDepth                # chỉ vài camera, bỏ depth .npy
+#   ... -ClipsRaw -Runs "r16" -Cameras "front_camera back_camera" -NoDepth                # chỉ vài camera, bỏ depth .npy
 #   powershell -ExecutionPolicy Bypass -File road_geometry\server\pull_from_server.ps1 -NoVideo        # bỏ file .mp4
-#   powershell -ExecutionPolicy Bypass -File road_geometry\server\pull_from_server.ps1 -Work paper_084_quick
+#   powershell -ExecutionPolicy Bypass -File road_geometry\server\pull_from_server.ps1 -Work paper_084_r13_quick
+#   ... -Work paper_084                                                                     # kết quả cũ (e2/e3, vòng cuối r1-r4)
 #
 # Mặc định lấy: compare/, visuals/, diag/, clips/, 01_segment_map/, logs/ (log mọi bước, loss, road_prior.npz),
 # road_masks_084.npz, run_config.json, config.yml + dataparser_transforms.json của từng model.
 # Không lấy: checkpoint (dùng -Checkpoints), ảnh render trung gian (raw/, vis_raw/, clips_raw/), dữ liệu PandaSet (tải lại được).
 param(
     [string]$HostAlias = "bcse-kit",
-    [string]$Work = "paper_084",
+    [string]$Work = "paper_084_r13",
     [switch]$NoVideo,
     [switch]$ClipsOnly,
     [switch]$Checkpoints,
     [switch]$ClipsRaw,           # ảnh render gốc từng frame của clip (clips_raw/)
-    [string]$Runs = "base e2 e3 e3_nd e2nf r1 r2 r2b r3 r4 s0 s1 s2 s3 s4",   # với -Checkpoints / -ClipsRaw, vd -Runs "base e3"
+    [string]$Runs = "base r1 r15 r16",   # với -Checkpoints / -ClipsRaw, vd -Runs "base r16"
     [string]$Cameras = "",       # với -ClipsRaw: chỉ một số camera, vd -Cameras "front_camera back_camera"
     [switch]$NoDepth,            # với -ClipsRaw: bỏ depth/*.npy
     [switch]$BuildOnly,          # kiểm tra: chỉ tạo file lệnh

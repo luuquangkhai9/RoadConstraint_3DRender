@@ -1,30 +1,30 @@
-"""Hình minh hoạ + video cho thí nghiệm E3 (mặt đường hình học), so sánh SplatAD gốc / E2 / E3.
+"""Hình minh hoạ + video cho ràng buộc mặt đường (r13 và ablation), so sánh với SplatAD gốc.
 
 Hai bước:
 
 1) render  (Python của môi trường neurad-studio, cần GPU; mỗi model 1 tiến trình, chạy song song được):
-    python e3_visuals.py render --load-config <config.yml> --label e3 --out /tmp/vis_raw/e3 \\
-        --prior <logs/e3/road_prior.npz> --masks /tmp/road_masks_084.npz --camera front_camera --common
+    python e3_visuals.py render --load-config <config.yml> --label r16 --out /tmp/vis_raw/r16 \\
+        --prior <logs/r16/road_prior.npz> --masks /tmp/road_masks_084.npz --camera front_camera --common
    Ghi: ảnh render (đúng vị trí + dịch làn), độ sâu, thống kê Gaussian mặt đường. `--common` (chỉ cần 1 model) ghi
    thêm phần chung: ảnh thật, mask đường, D* (bản đồ lidar EVAL: độc lập; và bản đồ lidar TRAIN: đúng thứ loss dùng),
    lidar thật chiếu vào ảnh + nhãn "thuộc mặt đường", mẫu lidar để vẽ từ trên xuống.
 
 2) compose (Python bất kỳ có numpy/matplotlib/Pillow/imageio-ffmpeg, không cần GPU):
-    python e3_visuals.py compose --raw /tmp/vis_raw --models base e2 e3 --prior <road_prior.npz> \\
-        --e3log e3=<logs/e3/e2_log.jsonl> --out /kaggle/working/e3_084/visuals
+    python e3_visuals.py compose --raw /tmp/vis_raw --models base r1 r16 --prior <road_prior.npz> \\
+        --e3log r16=<logs/r16/e2_log.jsonl> --out <thư mục>/visuals
    Ra:
-    02_lidar_road/   lidar chiếu lên ảnh: điểm thuộc mặt đường / không; nhìn từ trên xuống: lidar đường + điểm giả
-    03_road_surface/ bản đồ độ cao, ô đường + vùng lidar phủ + điểm giả, độ nghiêng, sai lệch nếu coi là 1 mặt phẳng;
+    02_lidar_road/   lidar chiếu lên ảnh: điểm thuộc mặt đường / không; nhìn từ trên xuống: lidar đường
+    03_road_surface/ bản đồ độ cao, ô đường + vùng lidar phủ, độ nghiêng, sai lệch nếu coi là 1 mặt phẳng;
                      lưới mặt đường (1 m) chiếu lên ảnh camera
     04_loss/         cách tính loss: D* (đích), ED từng model, bản đồ |log ED − log D*|; Gaussian mặt đường (độ dày,
-                     lệch pháp tuyến, khoảng cách tới mặt đường) theo từng model; đường học của loss E3
+                     lệch pháp tuyến, khoảng cách tới mặt đường) theo từng model; đường học của loss hình học
     05_depth/        D* (dày, cả vùng mù) | lidar thật (thưa) | độ sâu render của từng model | sai số trên mặt đường
     06_compare/      ảnh thật | render từng model (RGB, độ sâu, dịch làn 2 m), PSNR vùng đường
     07_video/        video: mỗi hàng 1 model; cột = ảnh thật | render | dịch 1 m | dịch 2 m | độ sâu; PSNR đường
     summary.md       bảng số liệu
 
 3) clips (như compose): mỗi (model, camera) 1 video 2x2, cần render với --split all --shifts 0 cho đủ camera:
-    python e3_visuals.py clips --raw /tmp/clips_raw --models base e2 e3 --out <thư mục clip>
+    python e3_visuals.py clips --raw /tmp/clips_raw --models base r16 --out <thư mục clip>
    Ô: ảnh thật | ảnh thật + mask đường SegFormer / render RGB + PSNR vùng đường | độ sâu render + sai số độ sâu vùng
    đường (D* từ lidar eval; đỏ = pixel sai >15%). Ra <scene>_<model>_<camera>.mp4, per_frame_metrics.csv,
    clips_summary.csv, README.md.
@@ -343,7 +343,7 @@ def cmd_compose(a):
     info = json.loads(str(Z["info"])) if Z is not None else {}
     S = ["# E3: hình minh hoạ", "", f"Model: {', '.join(models)}. Camera: {', '.join(cams)}.", ""]
     F14, F18 = font(14), font(18)
-    pal = {"base": "#7f7f7f", "e2": "#1f77b4", "e3": "#d62728", "e3_nd": "#ff7f0e"}
+    pal = {"base": "#7f7f7f", "r1": "#1f77b4", "r15": "#ff7f0e", "r13": "#d62728", "r16": "#d62728"}
 
     def col(m):
         return pal.get(m, "#2ca02c")
@@ -354,24 +354,18 @@ def cmd_compose(a):
     d3.mkdir(exist_ok=True)
     L = np.load(C / "lidar_bev_sample.npz")
     xyz, traj = L["xyz"], L["traj"]
-    pseudo = Z["pseudo_xyz"] if Z is not None else np.zeros((0, 3))
     if grid is not None:
         hz = grid.h(xyz[:, 0], xyz[:, 1])
         is_rd = grid.is_road(xyz[:, 0], xyz[:, 1]) & (np.abs(xyz[:, 2] - hz) <= 0.15)
-        fig, ax = plt.subplots(1, 2, figsize=(18, 8))
-        for k_, (title, show_ps) in enumerate((("Lidar train (mẫu): xám = không thuộc mặt đường, xanh = thuộc mặt đường", False),
-                                                ("Thêm điểm GIẢ (tím): ô đường camera thấy nhưng chưa có điểm lidar", True))):
-            ax[k_].scatter(xyz[~is_rd, 0], xyz[~is_rd, 1], s=0.05, c="0.75", rasterized=True)
-            ax[k_].scatter(xyz[is_rd, 0], xyz[is_rd, 1], s=0.05, c="tab:green", rasterized=True)
-            if show_ps and len(pseudo):
-                ax[k_].scatter(pseudo[:, 0], pseudo[:, 1], s=0.4, c="m", rasterized=True)
-            ax[k_].plot(traj[:, 0], traj[:, 1], "k-", lw=1)
-            ax[k_].set_aspect("equal")
-            ax[k_].set_title(title, fontsize=10)
-            ax[k_].set_xlabel("x (m)")
+        fig, ax_ = plt.subplots(1, 1, figsize=(10, 8))
+        ax_.scatter(xyz[~is_rd, 0], xyz[~is_rd, 1], s=0.05, c="0.75", rasterized=True)
+        ax_.scatter(xyz[is_rd, 0], xyz[is_rd, 1], s=0.05, c="tab:green", rasterized=True)
+        ax_.plot(traj[:, 0], traj[:, 1], "k-", lw=1)
+        ax_.set_aspect("equal")
+        ax_.set_title("Lidar train (mẫu): xám = không thuộc mặt đường, xanh = thuộc mặt đường", fontsize=10)
+        ax_.set_xlabel("x (m)")
         fig.suptitle(f"Lọc điểm lidar thuộc mặt đường: {100 * is_rd.mean():.1f}% điểm mẫu; "
-                     f"{info.get('n_pseudo_points', len(pseudo)):,} điểm giả trên {info.get('n_pseudo_cells', 0):,} ô "
-                     f"({100 * (1 - info.get('road_cells_with_lidar_frac', 1)):.1f}% ô đường)")
+                     f"{100 * (1 - info.get('road_cells_with_lidar_frac', 1)):.1f}% ô đường chưa có điểm lidar")
         fig.tight_layout()
         fig.savefig(d2 / "bev_lidar_road.png", dpi=110)
         plt.close(fig)
@@ -397,7 +391,7 @@ def cmd_compose(a):
         cov[road & (Z["lidar_cnt"] == 0)] = (0.8, 0.2, 0.8)
         ax[0, 1].imshow(cov, origin="lower", extent=ext)
         ax[0, 1].plot(traj[:, 0], traj[:, 1], "k-", lw=1)
-        ax[0, 1].set_title("Ô đường có lidar (xanh) / chỉ camera thấy -> điểm giả (tím); xám = mặt đất khác")
+        ax[0, 1].set_title("Ô đường có lidar (xanh) / chỉ camera thấy (tím); xám = mặt đất khác")
         t_ = np.where(road, tilt, np.nan)
         im = ax[1, 0].imshow(t_, origin="lower", extent=ext, cmap="viridis", vmin=0, vmax=6)
         ax[1, 0].set_title(f"Độ nghiêng mặt đường theo bản đồ (°): p50 {info.get('road_tilt_deg', {}).get('p50', np.nan):.1f}°, "
@@ -414,9 +408,9 @@ def cmd_compose(a):
         fig.tight_layout()
         fig.savefig(d3 / "bev_road_surface.png", dpi=100)
         plt.close(fig)
-        S += ["## Mặt đường (E3)", "",
+        S += ["## Mặt đường", "",
               f"- Ô đường: {info.get('n_road_cells', 0):,} ({info.get('road_area_m2', 0):.0f} m²); có lidar thật: "
-              f"{100 * info.get('road_cells_with_lidar_frac', 0):.1f}%; điểm giả: {info.get('n_pseudo_points', 0):,}",
+              f"{100 * info.get('road_cells_with_lidar_frac', 0):.1f}%",
               f"- Bản đồ nâng {info.get('map_offset_cm', 0):.1f} cm cho khớp lidar mặt đường",
               f"- Coi cả đường là 1 mặt phẳng: |lệch| p50 {r_.get('p50', np.nan):.1f} cm, p90 {r_.get('p90', np.nan):.1f} cm",
               ""]
@@ -475,13 +469,7 @@ def cmd_compose(a):
             dr = ImageDraw.Draw(pim)
             for uu, vv, rr in zip(u, v, lr):
                 dr.ellipse((uu - 1, vv - 1, uu + 1, vv + 1), fill=(40, 220, 40) if rr else (230, 40, 40))
-            fr = FR[k]
-            if len(pseudo):
-                pu, pv, pz = project(pseudo, np.array(fr["c2w"]), np.array(fr["K"]))
-                ok = np.isfinite(pu) & (pz > 0.5) & (pu >= 0) & (pu < size[0]) & (pv >= 0) & (pv < size[1])
-                for uu, vv in zip(pu[ok], pv[ok]):
-                    dr.point((uu, vv), fill=(220, 0, 220))
-            a_ = label_tile(np.asarray(pim), f"{cam} frame {k}: lidar xanh = thuộc mặt đường, đỏ = không; tím = điểm giả", F14)
+            a_ = label_tile(np.asarray(pim), f"{cam} frame {k}: lidar xanh = thuộc mặt đường, đỏ = không", F14)
             seg = gt(k).copy()
             if bool(cz["has_mask"]):
                 mk = cz["mask"]
@@ -681,7 +669,7 @@ def cmd_compose(a):
                      f"{j['dist_abs_cm'].get('p50', np.nan):.1f} | {j['opacity'].get('p50', np.nan):.2f} |")
         S.append("")
 
-    # ---------- 04: đường học E3
+    # ---------- 04: đường học loss hình học
     logs = dict(x.split("=", 1) for x in a.e3log)
     rows = {m: [json.loads(x) for x in Path(p).read_text().splitlines() if x.strip()] for m, p in logs.items() if Path(p).exists()}
     if rows:
@@ -691,7 +679,7 @@ def cmd_compose(a):
                 ("e3_dist_abs_p50_m", "cách mặt đường trung vị", 100, "cm"),
                 ("e3_n_road", "số Gaussian mặt đường", 1e-6, "triệu"),
                 ("e3_flat", "loss dẹt (chưa nhân λ)", 1, ""), ("e3_normal", "loss pháp tuyến (chưa nhân λ)", 1, ""),
-                ("e3_anchor", "loss neo (chưa nhân λ)", 1, "")]
+                ("e3_extent", "loss độ rộng (chưa nhân λ)", 1, "")]
         fig, ax = plt.subplots(2, 4, figsize=(20, 8))
         for x_, (key, title, s_, unit) in zip(ax.ravel(), keys):
             for m, rr in rows.items():
@@ -729,8 +717,8 @@ def cmd_compose(a):
 
 # ---------------------------------------------------------------------------
 # 3) clips: mỗi (model, camera) 1 video 2x2 + số liệu từng frame
-NAMES = {"base": "Baseline (SplatAD)", "e2": "E2 (road depth loss)", "e3": "E3 (depth loss + road geometry)",
-         "e3_nd": "E3 without depth loss"}
+NAMES = {"base": "Baseline (SplatAD)", "r1": "Depth + flat/normal loss (r1)", "r15": "r13 without virtual camera (r15)",
+         "r13": "Proposed (r13)", "r16": "Proposed (r13 config, current code)"}
 SEG_COLOR = np.array([40, 120, 255], np.float32)      # màu phủ mask đường
 BAD_COLOR = np.array([255, 30, 30], np.float32)       # pixel đường sai >15%
 

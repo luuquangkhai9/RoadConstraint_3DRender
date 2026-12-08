@@ -1,6 +1,6 @@
 #!/bin/bash
-# Đo bù cho model mới (r13, r9, ...) ĐÚNG các phép đo mà docs/03 đã dùng cho base / r1 (paper_run.py), để điền đủ bảng:
-#   bash diag.sh r13          (hoặc: bash diag.sh r13 r9)
+# Đo bù cho model mới (r13, r15, r16, ...) ĐÚNG các phép đo mà docs/03_rang_buoc_do_sau_hinh_hoc_mat_duong_splatad.md đã dùng cho base / r1 (paper_run.py), để điền đủ bảng:
+#   bash diag.sh r13          (hoặc: bash diag.sh r15 r16)
 # Mỗi model (bước nào đã có kết quả thì bỏ qua; xoá file tương ứng để đo lại):
 #   1. ground_probe.py + ground_report.py -> diag/<m>/ : độ sâu 0-10 m theo khoảng cách, phép "tắt Gaussian dưới đất",
 #      Gaussian dưới đất, verdict.md                                        (như step_probe)

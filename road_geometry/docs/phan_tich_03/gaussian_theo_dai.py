@@ -1,4 +1,4 @@
-# Bảng 16 docs/03. Chạy trong server_results/paper_084 (cần ckpt_backup/<model>). Mật độ Gaussian theo dải ngang so với quỹ đạo.
+# Bảng 26 docs/03_rang_buoc_do_sau_hinh_hoc_mat_duong_splatad.md. Chạy trong server_results/paper_084 (cần ckpt_backup/<model>). Mật độ Gaussian theo dải ngang so với quỹ đạo.
 import torch,numpy as np,sys
 sys.stdout.reconfigure(encoding='utf-8')
 z=np.load('logs/e3/road_prior.npz',allow_pickle=True)

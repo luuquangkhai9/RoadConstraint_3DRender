@@ -1,4 +1,4 @@
-# So cặp PSNR theo ảnh (Bảng 9 docs/03): block bootstrap khối 5 frame, lấy khối riêng từng camera. Chạy ở thư mục dự án.
+# So cặp PSNR theo ảnh (Bảng 20 docs/03_rang_buoc_do_sau_hinh_hoc_mat_duong_splatad.md): block bootstrap khối 5 frame, lấy khối riêng từng camera. Chạy ở thư mục dự án.
 import pandas as pd,numpy as np
 cams=['front_camera','left_camera','right_camera'];B='server_results/'
 root=lambda m:B+('paper_084_r5' if m=='r5' else 'paper_084')+f'/diag/{m}'

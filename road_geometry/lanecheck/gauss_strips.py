@@ -1,4 +1,4 @@
-"""Bảng 16 docs/03 cho model bất kỳ: Gaussian mặt đường theo dải ngang so với quỹ đạo, đọc thẳng từ checkpoint.
+"""Bảng 26 docs/03_rang_buoc_do_sau_hinh_hoc_mat_duong_splatad.md cho model bất kỳ: Gaussian mặt đường theo dải ngang so với quỹ đạo, đọc thẳng từ checkpoint.
 Cùng phép tính với docs/phan_tich_03/gaussian_theo_dai.py, chỉ đổi đường dẫn thành tham số.
 
     python gauss_strips.py --prior road_prior.npz --model r1=<step-000030000.ckpt> --model r13=<...> > out.txt

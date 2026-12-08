@@ -1,4 +1,4 @@
-# Bảng 15 docs/03. Chạy trong server_results/paper_084 (đọc logs/e3/road_prior.npz). Góc camera xấp xỉ, bỏ qua vật che.
+# Bảng 25 docs/03_rang_buoc_do_sau_hinh_hoc_mat_duong_splatad.md. Chạy trong server_results/paper_084 (đọc logs/e3/road_prior.npz). Góc camera xấp xỉ, bỏ qua vật che.
 # vùng đường mỗi camera nhìn khi dịch trái s m, và camera TRAIN nào từng thấy các điểm đó (xấp xỉ: yaw camera cố định, không che khuất)
 import numpy as np,sys
 sys.stdout.reconfigure(encoding='utf-8')

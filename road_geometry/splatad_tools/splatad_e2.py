@@ -1,40 +1,37 @@
-"""Thí nghiệm E2 (docs/02_de_xuat_cai_tien_splatad_mat_duong.md): train SplatAD với 3 thay đổi nhắm vào lỗi
-"mặt đường gần xe bị rò" mà bước 0 (notebook 04) tìm ra. Không sửa mã nguồn neurad-studio: script này vá lớp
-SplatADModel / SplatADPipeline trong tiến trình rồi gọi đúng lệnh train gốc của nerfstudio.
+"""Train SplatAD với ràng buộc độ sâu / hình học mặt đường (model chốt r13, docs/03). Không sửa mã nguồn neurad-studio:
+script này vá lớp SplatADModel / SplatADPipeline trong tiến trình rồi gọi đúng lệnh train gốc của nerfstudio.
 
-  (1) Giám sát độ sâu mặt đường dày đặc (P2a). Mỗi ảnh train: D* = độ sâu nơi tia camera cắt bản đồ độ cao mặt đất
-      (dựng từ lidar train gộp, giống ground_probe.py) trên pixel mask đường SegFormer (road_masks.py), kể cả vùng mù lidar.
-      Loss = λ · mean |log ED − log D*| (ED = độ sâu SplatAD). Đạo hàm của ED theo trọng số Gaussian i là
-      (z_i − ED)/Σw → phạt thẳng phần trọng số rơi ra SAU mặt đường (thứ tạo mảng sáng).
-  (2) Bỏ `close_points` khởi tạo nằm dưới mặt đất (E0'): 300k điểm ngẫu nhiên trong hộp cảnh (z ∈ [−25, 25] m) — một nửa
-      nằm dưới đất, lidar không bao giờ phạt chúng.
-  (3) Không phạt độ đục (mcmc_opacity_reg) với Gaussian lớp mặt đường (tâm cách mặt đất ≤ --e2-road-band m), để lớp
-      mặt đường được phép đục hẳn. Các Gaussian khác giữ nguyên mức phạt. --e2-reg-scope road: chỉ miễn phạt trên Ô ĐƯỜNG
-      (mặc định "all" miễn phạt cả vỉa hè, cỏ ±0,3 m -> MCMC dồn Gaussian ra ngoài đường, xem docs/03 mục 5.8).
+Bản đồ độ cao mặt đất dựng từ lidar train gộp (ground_probe.build_ground_map, ô 0,5 m). Ô đường: tia camera qua pixel
+mask đường SegFormer (road_masks.py) cắt bản đồ -> bỏ phiếu cho ô đó; bản đồ nâng cho khớp điểm lidar trên ô đường
+(<out>/road_prior.npz). D* = độ sâu nơi tia camera cắt bản đồ, kể cả vùng mù lidar. Gaussian "mặt đường" = Gaussian tĩnh
+trên ô đường, tâm cách mặt đất ≤ --e3-band m.
 
-E3 (mặt đường hình học, tắt mặc định; bật bằng các cờ --e3-*), áp lên Gaussian "mặt đường" = Gaussian tĩnh nằm trên ô
-đường của bản đồ và cách mặt đất ≤ --e3-band m:
-  (4) Ô đường: tia camera qua pixel mask đường cắt bản đồ độ cao -> bỏ phiếu cho ô đó (pixel mặt đất không phải đường
-      bỏ phiếu chống). Điểm khởi tạo GIẢ: ô đường chưa có điểm lidar thật nào -> rải vài điểm trên mặt đất của ô, màu
-      lấy từ ảnh. Tổng số điểm giả không vượt số close_points đã bỏ (giữ tổng Gaussian ≤ SplatAD gốc).
-  (5) Dẹt:      mean relu(log s_min − log floor)                 (trục mỏng nhất -> floor, mặc định 3 mm, không đặt 0)
-  (6) Pháp tuyến: mean (1 − |n_i · n_road(x_i)|)                 (n_i = trục mỏng nhất; n_road từ độ dốc bản đồ)
-  (7) Neo mềm:  mean Huber(((z_i − h(x_i, y_i)) n_z) / δ)        (kéo về mặt đường theo phương pháp tuyến, δ = 3 cm;
-      Gaussian vẫn trượt tự do TRONG mặt đường; không đóng băng vị trí để còn sửa được sai số bản đồ / hiệu chuẩn)
-  Ba loss (5–7) dùng cùng lịch tăng dần với loss độ sâu (--e2-start, --e2-ramp). Mặt đường đã dùng ở <out>/road_prior.npz.
+Bốn thành phần của r13, mỗi cái bật/tắt riêng được (ablation: base = tắt hết, r1 = (1)+(2)+(3), r15 = r1 + (4a)):
+  (1) Loss độ sâu D* (--e2-depth-loss): λ · mean |log ED − log D*| trên pixel mask đường của ảnh train (ED = độ sâu
+      SplatAD). Đạo hàm theo trọng số Gaussian i là (z_i − ED)/Σw -> phạt thẳng phần trọng số rơi ra SAU mặt đường.
+  (2) Bỏ `close_points` khởi tạo nằm dưới mặt đất (--e2-drop-ug-init): 300k điểm ngẫu nhiên trong hộp cảnh, một nửa nằm
+      dưới đất, lidar không bao giờ phạt chúng.
+  (3) Hình học Gaussian mặt đường:
+        dẹt        mean relu(log s_min − log floor)          (--e3-flat; trục mỏng nhất -> floor 3 mm, không đặt 0)
+        pháp tuyến mean (1 − |n_i · n_road(x_i)|)            (--e3-normal; n_i = trục mỏng nhất, n_road từ độ dốc bản đồ)
+  (4) Chống lỗi dịch làn:
+        (4a) độ rộng: mean relu(log s_k − log s_max), k = 2 trục lớn (--e3-extent, s_max = --e3-extent-max), áp cho
+             Gaussian tĩnh trên ô đường có tâm ≤ mặt đất + e3_band (dải mặt đường VÀ mọi hạt bên dưới). Lý do: ED lấy
+             độ sâu theo tâm hạt; hạt rộng làm tâm trung bình lệch về phía camera khi nhìn ngang (lanecheck/).
+        (4b) camera ảo (--vc): dịch camera train vừa dùng sang ngang ±U(vc_min, vc_max) m, render ED phần tĩnh, phạt
+             MỘT PHÍA phần ED xa hơn (1 + vc_margin) D* trên ô đường (không phạt gần hơn: vật che thật ở góc ảo).
+  Mọi loss dùng cùng lịch tăng dần (--e2-start, --e2-ramp). Độ đục MCMC giữ nguyên mức phạt của SplatAD.
 
-Mỗi thay đổi bật/tắt riêng được (để làm ablation). Cách chạy (Python của môi trường neurad-studio, trong thư mục
-neurad-studio), phần sau `--` là lệnh train gốc y hệt notebook 02:
+Cách chạy (Python của môi trường neurad-studio, trong thư mục neurad-studio); phần sau `--` là lệnh train gốc; cờ của
+r13 xem lanecheck/train.sh hoặc server/paper_run.py:
 
-    python splatad_e2.py --e2-masks /tmp/road_masks_084.npz --e2-out <thư mục ghi log E2> -- \
-        splatad --output-dir ... --max-num-iterations 10001 ... pandaset-data --data /tmp/data/pandaset --sequence 084
+    python splatad_e2.py --e2-masks road_masks_084.npz --e2-out <thư mục log> <cờ> -- \
+        splatad --output-dir ... --max-num-iterations 30001 ... pandaset-data --data .../pandaset --sequence 084
 
-Checkpoint ra có định dạng y hệt SplatAD gốc → render_eval.py, render_depth.py, ground_probe.py nạp được bình thường.
-D* (camera thật và camera ảo) tính từ đúng camera gsplat đã render (viewmat) trên bản đồ độ cao đã nâng cho khớp lidar
-mặt đường; camera ảo lấy độ dịch từ RNG riêng. Các run r1-r14 đã train dùng hành vi cũ, tái lập bằng
---e2-dstar-pose c2w --e2-dstar-offset False --vc-seed -1. Pose viewmat lệch c2w dataset 19-20 cm ở mọi camera
-(lanecheck/lane_center_check.py), nhưng đo lại r1, r13 cho thấy Bad15 lệch <= 0,4 điểm (server_results/lanecheck/out/vm_*,
-vmf_*). Giới hạn: bỏ qua rolling shutter theo từng hàng ảnh.
+Checkpoint ra có định dạng y hệt SplatAD gốc -> render_eval.py, render_depth.py, ground_probe.py nạp được bình thường.
+D* (camera thật và camera ảo) tính từ đúng camera gsplat đã render (viewmat) trên bản đồ đã nâng; camera ảo lấy độ dịch
+từ RNG riêng. Checkpoint r1, r13 đã train dùng hành vi cũ, tái lập bằng --e2-dstar-pose c2w --e2-dstar-offset False
+--vc-seed -1 (Bad15 lệch <= 0,4 điểm, server_results/lanecheck/out/vm_*). Giới hạn: bỏ qua rolling shutter.
 """
 import argparse
 import json
@@ -182,14 +179,13 @@ def vc_one_sided(ed, acc, dstar, valid, margin, acc_min):
 
 
 def e3_enabled(cfg):
-    return bool(getattr(cfg, "e3_pseudo", False) or getattr(cfg, "e3_flat", 0) or getattr(cfg, "e3_normal", 0)
-                or getattr(cfg, "e3_anchor", 0) or getattr(cfg, "e3_extent", 0) or getattr(cfg, "e3_deep", 0))
+    """Có loss hình học Gaussian mặt đường nào bật không (dẹt, pháp tuyến, độ rộng)."""
+    return bool(getattr(cfg, "e3_flat", 0) or getattr(cfg, "e3_normal", 0) or getattr(cfg, "e3_extent", 0))
 
 
 def needs_road(cfg):
-    """Có cần dựng ô đường (RoadPrior) không: E3, hoặc chỉ miễn phạt độ đục trên ô đường."""
-    return (e3_enabled(cfg) or bool(cfg.road_no_opacity_reg and getattr(cfg, "reg_scope", "all") == "road")
-            or bool(getattr(cfg, "vc", 0)))
+    """Có cần dựng ô đường (RoadPrior) không: loss hình học hoặc camera ảo."""
+    return e3_enabled(cfg) or bool(getattr(cfg, "vc", 0))
 
 
 class E2:
@@ -209,15 +205,13 @@ class E2:
         self.history = []
         self.init_removed = 0
         self.init_done = False
-        self.road = None          # RoadPrior (E3)
-        self.n_pseudo = 0
-        self.reg_last = None      # số Gaussian được miễn phạt độ đục ở bước gần nhất được ghi log
+        self.road = None          # RoadPrior (ô đường + bản đồ đã nâng)
         self.e3_last = None       # thống kê E3 của bước gần nhất được ghi log
         self.vc_log = {"n": 0, "loss": 0.0, "far15": 0.0, "near15": 0.0, "px": 0, "shift": 0.0, "fail": 0}
         self.vc_err = None
         self.vc_fail_total = 0
         # RNG riêng cho camera ảo (--vc-seed >= 0): không tiêu số ngẫu nhiên của RNG chung (chọn ảnh train, nhiễu MCMC),
-        # để run có và không có camera ảo chỉ khác nhau đúng ở loss VC. -1 = dùng RNG chung như r9-r14 đã train.
+        # để run có và không có camera ảo chỉ khác nhau đúng ở loss VC. -1 = dùng RNG chung như r13 đã train.
         seed = int(getattr(cfg, "vc_seed", -1))
         self.vc_gen = torch.Generator().manual_seed(seed) if seed >= 0 else None
         self.frame_gap = None     # world_frame_gap đo ở bước train đầu tiên (--e2-dstar-pose viewmat)
@@ -244,9 +238,9 @@ class E2:
 
     def dstar_map(self, device=None):
         """Bản đồ độ cao để tính D* (camera thật và camera ảo). Mặc định (--e2-dstar-offset True) và khi đã có RoadPrior:
-        bản đồ RoadPrior (đã nâng cho khớp lidar mặt đường), cùng bề mặt với E3. Chưa có RoadPrior (lúc bỏ phiếu ô đường,
-        hoặc run không bật E3 / camera ảo) hoặc --e2-dstar-offset False (r1-r14 đã train): GroundPrior.hm (phân vị 10%,
-        thấp hơn lidar mặt đường ~1,2 cm)."""
+        bản đồ RoadPrior (đã nâng cho khớp lidar mặt đường), cùng bề mặt với loss hình học. Chưa có RoadPrior (lúc bỏ
+        phiếu ô đường, hoặc run chỉ bật loss độ sâu) hoặc --e2-dstar-offset False (r1, r13 đã train): GroundPrior.hm
+        (phân vị 10%, thấp hơn lidar mặt đường ~1,2 cm)."""
         if getattr(self.cfg, "dstar_offset", False) and self.road is not None:
             if device is not None and self.road.device != device:
                 self.road.to(device)
@@ -332,10 +326,6 @@ class E2:
     def flush(self, step):
         L = self.log
         row = {"step": int(step)}
-        if self.reg_last:
-            row.update(self.reg_last)
-            print(f"[E2] bước {step}: miễn phạt độ đục {row['reg_n_exempt']:,} / {row['reg_n_total']:,} Gaussian", flush=True)
-            self.reg_last = None
         if L["n"]:
             row.update({"images": L["n"], "loss": L["loss"] / L["n"], "medrel": L["medrel"] / L["n"],
                         "far": L["far"] / L["n"], "px_per_img": L["px"] / L["n"], "weight": self.weight(step)})
@@ -365,18 +355,12 @@ class E2:
             e = self.e3_last
             print(f"[E3] bước {step}: {e['e3_n_road']:,} Gaussian mặt đường, độ dày trung vị {1000 * e['e3_thick_p50_m']:.1f} mm, "
                   f"lệch pháp tuyến trung vị {e['e3_normal_err_p50_deg']:.1f}°, cách mặt đất trung vị "
-                  f"{100 * e['e3_dist_abs_p50_m']:.1f} cm, loss dẹt/pháp tuyến/neo {e['e3_flat']:.3f}/{e['e3_normal']:.3f}/"
-                  f"{e['e3_anchor']:.3f}, hệ số {e['e3_ramp']:.2f}" + (
-                      f", trục lớn ({'dải + dưới đất' if e.get('e3_smax_set') == 'extent_down' else 'dải'}, "
-                      f"{e.get('e3_smax_n', 0):,} hạt) trung vị {100 * e['e3_smax_p50_m']:.1f} cm, p99 {100 * e.get('e3_smax_p99_m', 0):.0f} cm, "
-                      f">10 cm {100 * e.get('e3_smax_gt10_frac', 0):.2f}% hạt, >30 cm {e.get('e3_smax_gt30_n', 0):,} hạt, "
-                      f"loss độ rộng {e['e3_extent']:.4f}"
-                      if "e3_smax_p50_m" in e else "") + (
-                      f"; DƯỚI ĐẤT (>{100 * getattr(self.cfg, 'e3_deep_margin', 0.05):.0f} cm): {e['e3_deep_n']:,} hạt, "
-                      f"rộng >30 cm {e['e3_deep_wide30_n']:,}, độ đục TB {e['e3_deep_opac_mean']:.3f}, loss {e['e3_deep']:.4f}"
-                      + (f" (gồm {e['e3_deep_off_n']:,} hạt ở ô KHÔNG phải đường, sâu hơn "
-                         f"{100 * getattr(self.cfg, 'e3_deep_margin_off', 0.3):.0f} cm)" if "e3_deep_off_n" in e else "")
-                      if "e3_deep_n" in e else ""), flush=True)
+                  f"{100 * e['e3_dist_abs_p50_m']:.1f} cm, loss dẹt/pháp tuyến {e['e3_flat']:.3f}/{e['e3_normal']:.3f}, "
+                  f"hệ số {e['e3_ramp']:.2f}" + (
+                      f", trục lớn (dải + dưới đất, {e['e3_smax_n']:,} hạt) trung vị {100 * e['e3_smax_p50_m']:.1f} cm, "
+                      f"p99 {100 * e['e3_smax_p99_m']:.0f} cm, >10 cm {100 * e['e3_smax_gt10_frac']:.2f}% hạt, "
+                      f">30 cm {e['e3_smax_gt30_n']:,} hạt, loss độ rộng {e['e3_extent']:.4f}"
+                      if "e3_smax_p50_m" in e else ""), flush=True)
             self.e3_last = None
         if len(row) > 1:
             self.history.append(row)
@@ -388,11 +372,10 @@ class E2:
         if abort:
             raise RuntimeError(abort)
 
-    def e3_loss(self, means, log_scales, quats, ids, n_actors, step, opacities=None):
-        """Loss E3 đã nhân λ · hệ số tăng dần. Trả dict (có thể rỗng)."""
+    def e3_loss(self, means, log_scales, quats, ids, n_actors, step):
+        """Loss hình học Gaussian mặt đường (dẹt, pháp tuyến, độ rộng) đã nhân λ · hệ số tăng dần. Trả dict (có thể rỗng)."""
         c, rp = self.cfg, self.road
-        if rp is None or not (c.e3_flat or c.e3_normal or c.e3_anchor or getattr(c, "e3_extent", 0)
-                              or getattr(c, "e3_deep", 0)):
+        if rp is None or not e3_enabled(c):
             return {}
         r = self.ramp(step)
         log_now = self.due(step)
@@ -402,24 +385,14 @@ class E2:
         if int(sel.sum()) == 0:
             return {}
         T = e3_terms(means[sel], log_scales[sel], quats[sel], rp, c)
-        ext_down, lam_deep = getattr(c, "e3_extent_down", False), getattr(c, "e3_deep", 0)
         sel_ext = None
-        if ext_down or lam_deep:
-            # r8 (lanecheck/lane_center_check.py, r6): pixel còn lỗi khi dịch làn có tâm trung bình ~56 cm DƯỚI mặt đường,
-            # hạt rộng ~56 cm -> nằm ngoài dải ±e3_band nên loss độ rộng không chạm tới; camera thật không thấy chúng
-            # (lớp mặt đường che) nên loss ảnh cũng không ràng buộc.
+        if c.e3_extent:
+            # Tập của loss độ rộng: dải mặt đường + MỌI hạt bên dưới (trên ô đường). Hạt rộng nằm dưới dải ±e3_band
+            # (tâm TB ~56 cm dưới đất ở pixel lỗi dịch làn, lanecheck/lane_center_check.py) bị lớp mặt đường che khỏi
+            # camera thật nên loss ảnh không ràng buộc được.
             on_road, dz = rp.on_road(means.detach(), ids, n_actors)
-            if ext_down:
-                sel_ext = on_road & (dz <= c.e3_band)      # dải mặt đường + mọi thứ bên dưới
-                T["extent"] = extent_term(log_scales[sel_ext], c) if bool(sel_ext.any()) else log_scales.sum() * 0
-            deep = on_road & (dz < -getattr(c, "e3_deep_margin", 0.05))
-            deep_off = None
-            if getattr(c, "e3_deep_all", False):     # r11: cả ô không phải đường (lanecheck/lane_leak_check.py, r8)
-                deep, deep_off = rp.below_ground(means.detach(), ids, n_actors, getattr(c, "e3_deep_margin", 0.05),
-                                                 getattr(c, "e3_deep_margin_off", 0.3))
-            if lam_deep and opacities is not None:
-                T["deep"] = (torch.sigmoid(opacities.reshape(-1)[deep]).mean() if bool(deep.any())
-                             else opacities.sum() * 0)
+            sel_ext = on_road & (dz <= c.e3_band)
+            T["extent"] = extent_term(log_scales[sel_ext], c) if bool(sel_ext.any()) else log_scales.sum() * 0
         if log_now:
             with torch.no_grad():
                 thick = torch.exp(log_scales[sel].detach().min(-1).values)
@@ -428,55 +401,21 @@ class E2:
                                 "e3_thick_p50_m": float(thick[sub].median()),
                                 "e3_normal_err_p50_deg": float(torch.rad2deg(torch.acos(T["_dot"][sub].clamp(0, 1))).median()),
                                 "e3_dist_abs_p50_m": float(T["_dist"][sub].abs().median()),
-                                "e3_flat": float(T["flat"].detach()), "e3_normal": float(T["normal"].detach()),
-                                "e3_anchor": float(T["anchor"].detach())}
-                if getattr(c, "e3_extent", 0):
-                    # thống kê trên ĐÚNG tập hạt mà loss độ rộng phạt: sel_ext khi --e3-extent-down (r8, r13: dải mặt
-                    # đường + mọi hạt bên dưới), ngược lại dải ±e3_band (sel). Trước 12/2026 log luôn tính trên sel.
-                    ext_sel = sel_ext if (ext_down and sel_ext is not None and bool(sel_ext.any())) else sel
-                    smax = torch.exp(log_scales[ext_sel].detach().max(-1).values)
+                                "e3_flat": float(T["flat"].detach()), "e3_normal": float(T["normal"].detach())}
+                if sel_ext is not None and bool(sel_ext.any()):      # thống kê trên đúng tập hạt loss độ rộng phạt
+                    smax = torch.exp(log_scales[sel_ext].detach().max(-1).values)
                     sub2 = torch.randperm(smax.numel(), device=smax.device)[:200_000]
                     self.e3_last.update({"e3_smax_p50_m": float(smax[sub2].median()),
                                          "e3_smax_p99_m": float(torch.quantile(smax[sub2], 0.99)),
                                          "e3_smax_gt10_frac": float((smax > 0.10).float().mean()),
                                          "e3_smax_gt30_n": int((smax > 0.30).sum()),
                                          "e3_smax_n": int(smax.numel()),
-                                         "e3_smax_set": "extent_down" if ext_sel is sel_ext else "band",
                                          "e3_extent": float(T["extent"].detach())})
-                if ext_down or lam_deep:
-                    smax_d = torch.exp(log_scales.detach()[deep].max(-1).values) if bool(deep.any()) else None
-                    self.e3_last.update({
-                        "e3_deep_n": int(deep.sum()),
-                        "e3_deep_wide30_n": int((smax_d > 0.30).sum()) if smax_d is not None else 0,
-                        "e3_deep_opac_mean": (float(torch.sigmoid(opacities.detach().reshape(-1)[deep]).mean())
-                                              if opacities is not None and smax_d is not None else 0.0),
-                        "e3_deep": float(T["deep"].detach()) if "deep" in T else 0.0})
-                    if deep_off is not None:
-                        self.e3_last["e3_deep_off_n"] = int(deep_off.sum())
         out = {}
-        for k, lam in (("flat", c.e3_flat), ("normal", c.e3_normal), ("anchor", c.e3_anchor),
-                       ("extent", getattr(c, "e3_extent", 0)), ("deep", getattr(c, "e3_deep", 0))):
+        for k, lam in (("flat", c.e3_flat), ("normal", c.e3_normal), ("extent", c.e3_extent)):
             if lam and r > 0 and k in T:
                 out[f"e3_{k}_loss"] = lam * r * T[k]
         return out
-
-    def road_layer(self, means, ids, n_actors):
-        """Gaussian tĩnh có tâm cách mặt đất ≤ road_band m. reg_scope "all": mọi ô của bản đồ (cả vỉa hè, cỏ);
-        "road": chỉ ô đường."""
-        if self.cfg.reg_scope == "road":
-            return self.road.select(means, ids, n_actors, self.cfg.road_band)
-        with torch.no_grad():
-            if self.prior.device != means.device:
-                self.prior.to(means.device)
-            h = self.prior.hm(means[:, 0], means[:, 1])
-            static = ids.reshape(-1) > n_actors - 0.5
-            return static & torch.isfinite(h) & ((means[:, 2] - h).abs() <= self.cfg.road_band)
-
-
-def opacity_reg_excluding(opacities, exclude, lam):
-    """Giống mcmc_opacity_reg của SplatAD (λ · mean sigmoid(opacity)) nhưng các Gaussian `exclude` đóng góp 0."""
-    op = torch.sigmoid(opacities).reshape(-1)
-    return lam * (op * (~exclude).float()).sum() / max(op.numel(), 1)
 
 
 # ---------------------------------------------------------------------------
@@ -508,14 +447,13 @@ def fit_plane(x, y, z):
 
 
 class RoadPrior:
-    """Ô đường + pháp tuyến + điểm giả trên lưới của bản đồ độ cao (cùng x0, y0, cell với GroundPrior.Hm)."""
+    """Ô đường + pháp tuyến trên lưới của bản đồ độ cao (cùng x0, y0, cell với GroundPrior.Hm; Hm đã nâng)."""
 
-    def __init__(self, Hm, x0, y0, cell, road, normal, votes_road, votes_other, lidar_cnt, pseudo_xyz, pseudo_rgb,
-                 info, device="cpu"):
+    def __init__(self, Hm, x0, y0, cell, road, normal, votes_road, votes_other, lidar_cnt, info, device="cpu"):
         self.Hm, self.x0, self.y0, self.cell = Hm, x0, y0, cell
         self.road, self.normal = road, normal
         self.votes_road, self.votes_other, self.lidar_cnt = votes_road, votes_other, lidar_cnt
-        self.pseudo_xyz, self.pseudo_rgb, self.info = pseudo_xyz, pseudo_rgb, info
+        self.info = info
         self.to(device)
 
     def to(self, device):
@@ -542,7 +480,7 @@ class RoadPrior:
 
     @torch.no_grad()
     def on_road(self, means, ids, n_actors):
-        """(r8) Gaussian tĩnh trên ô đường, KHÔNG giới hạn độ sâu; trả (mask, dz = tâm - mặt đất, m)."""
+        """Gaussian tĩnh trên ô đường, KHÔNG giới hạn độ sâu; trả (mask, dz = tâm - mặt đất, m)."""
         if self.device != means.device:
             self.to(means.device)
         h = self.hm(means[:, 0], means[:, 1])
@@ -551,45 +489,29 @@ class RoadPrior:
         ok = static & torch.isfinite(h) & (torch.nan_to_num(r) > 0.5)
         return ok, torch.nan_to_num(means[:, 2] - h, nan=0.0)
 
-    @torch.no_grad()
-    def below_ground(self, means, ids, n_actors, m_road, m_off):
-        """(r11) Gaussian tĩnh ở MỌI ô có độ cao prior, tâm thấp hơn mặt đất quá m_road (ô đường) / m_off (ô khác).
-        Trả (mask, mask_ô_không_phải_đường)."""
-        if self.device != means.device:
-            self.to(means.device)
-        h = self.hm(means[:, 0], means[:, 1])
-        r = torch.nan_to_num(self.road_map(means[:, 0], means[:, 1])) > 0.5
-        static = ids.reshape(-1) > n_actors - 0.5
-        dz = torch.nan_to_num(means[:, 2] - h, nan=0.0)
-        ok = static & torch.isfinite(h)
-        off = ok & ~r & (dz < -m_off)
-        return (ok & r & (dz < -m_road)) | off, off
-
     def save(self, path, extra=None):
         np.savez_compressed(path, Hm=self.Hm, x0=self.x0, y0=self.y0, cell=self.cell, road=self.road,
                             normal=self.normal.astype(np.float16), votes_road=self.votes_road,
                             votes_other=self.votes_other, lidar_cnt=self.lidar_cnt,
-                            pseudo_xyz=self.pseudo_xyz.astype(np.float32), pseudo_rgb=self.pseudo_rgb.astype(np.uint8),
                             info=json.dumps(self.info), **(extra or {}))
 
 
 def load_road_prior(path, device="cpu"):
-    """Đọc lại road_prior.npz (do lần train E3 ghi) -> RoadPrior."""
+    """Đọc lại road_prior.npz (do lần train ghi) -> RoadPrior. Đọc được cả file của các run cũ (có thêm mảng điểm giả)."""
     z = np.load(path)
     return RoadPrior(z["Hm"], float(z["x0"]), float(z["y0"]), float(z["cell"]), z["road"], z["normal"].astype(np.float32),
-                     z["votes_road"], z["votes_other"], z["lidar_cnt"], z["pseudo_xyz"], z["pseudo_rgb"],
-                     json.loads(str(z["info"])), device)
+                     z["votes_road"], z["votes_other"], z["lidar_cnt"], json.loads(str(z["info"])), device)
 
 
 @torch.no_grad()
-def build_road_prior(e2, prior, lidar_pts, images, cfg, device):
-    """e2: đã set_cameras + có mask; images(i) -> ảnh uint8 [H, W, 3] của ảnh train i (để lấy màu điểm giả)."""
+def build_road_prior(e2, prior, lidar_pts, cfg, device):
+    """Ô đường (bỏ phiếu theo mask đường của mọi ảnh train) + bản đồ nâng cho khớp lidar mặt đường + pháp tuyến.
+    e2: đã set_cameras + có mask."""
     Hm, x0, y0, cell = prior.Hm, prior.x0, prior.y0, prior.cell
     ny, nx = Hm.shape
     vr = torch.zeros(ny * nx, device=device)
     vo = torch.zeros(ny * nx, device=device)
-    col = torch.zeros(ny * nx, 3, device=device)
-    ds, o = cfg.ds, cfg.ds // 2
+    ds = cfg.ds
     n_img = 0
     for i in range(len(e2.files)):
         if e2.masks is None or e2.key(i) not in e2.masks:
@@ -610,14 +532,8 @@ def build_road_prior(e2, prior, lidar_pts, images, cfg, device):
         rm, om = inb & road, inb & ~road
         vr.index_add_(0, flat[rm], torch.ones(int(rm.sum()), device=device))
         vo.index_add_(0, flat[om], torch.ones(int(om.sum()), device=device))
-        img = torch.as_tensor(np.ascontiguousarray(images(i)[o::ds, o::ds, :3]), device=device).float()
-        h, w = dstar.shape
-        img = img[:h, :w]
-        if img.shape[:2] == (h, w):
-            col.index_add_(0, flat[rm], img[rm])
         n_img += 1
     vr, vo = vr.reshape(ny, nx).cpu().numpy(), vo.reshape(ny, nx).cpu().numpy()
-    col = (col.reshape(ny, nx, 3).cpu().numpy() / np.maximum(vr, 1)[..., None]).clip(0, 255)
     road = np.isfinite(Hm) & (vr >= cfg.e3_min_votes) & (vr >= cfg.e3_road_frac * (vr + vo))
 
     # số điểm lidar thật sát mặt đất trong mỗi ô
@@ -638,26 +554,11 @@ def build_road_prior(e2, prior, lidar_pts, images, cfg, device):
     dz = np.concatenate(dz) if dz else np.zeros(0)
     offset = float(np.median(dz)) if len(dz) > 100 else 0.0
 
-    # điểm giả: ô đường chưa có điểm lidar thật nào -> lưới k x k điểm trong ô, nằm trên mặt đất
-    pc = road & (cnt < cfg.e3_lidar_min)
-    jy, jx = np.nonzero(pc)
-    k = max(1, int(round(np.sqrt(cfg.e3_pseudo_per_cell))))
-    off = (np.arange(k) + 0.5) / k
-    oy, ox = np.meshgrid(off, off, indexing="ij")
-    px = (x0 + (jx[:, None] + ox.reshape(1, -1)) * cell).reshape(-1)
-    py = (y0 + (jy[:, None] + oy.reshape(1, -1)) * cell).reshape(-1)
-    pz = hm(torch.as_tensor(px, device=device, dtype=torch.float32),
-            torch.as_tensor(py, device=device, dtype=torch.float32)).cpu().numpy() + offset
-    prgb = np.repeat(col[jy, jx], k * k, axis=0)
-    ok = np.isfinite(pz)
-    pseudo_xyz, pseudo_rgb = np.c_[px, py, pz][ok], prgb[ok]
-
     normal = normal_grid(Hm, cell)
     yy, xx = np.nonzero(road)
     info = {"images_used": n_img, "n_road_cells": int(road.sum()), "road_area_m2": float(road.sum() * cell * cell),
             "map_offset_cm": 100 * offset,
-            "n_pseudo_cells": int(pc.sum()), "n_pseudo_points": int(len(pseudo_xyz)),
-            "road_cells_with_lidar_frac": float(1 - pc.sum() / max(road.sum(), 1))}
+            "road_cells_with_lidar_frac": float((road & (cnt > 0)).sum() / max(road.sum(), 1))}
     if len(yy) > 10:       # so sánh với ý tưởng ban đầu "một mặt phẳng cho cả đường"
         coef, res = fit_plane(x0 + (xx + 0.5) * cell, y0 + (yy + 0.5) * cell, Hm[yy, xx].astype(np.float64))
         tilt = np.degrees(np.arccos(np.clip(normal[2][road], -1, 1)))
@@ -665,7 +566,7 @@ def build_road_prior(e2, prior, lidar_pts, images, cfg, device):
                      "single_plane_abs_residual_cm": {f"p{q}": float(np.percentile(np.abs(res) * 100, q)) for q in (50, 90, 99)},
                      "road_tilt_deg": {f"p{q}": float(np.nanpercentile(tilt, q)) for q in (50, 90, 99)}})
     return RoadPrior(Hm + np.float32(offset), x0, y0, cell, road, normal, vr.astype(np.float32), vo.astype(np.float32),
-                     cnt.astype(np.int32), pseudo_xyz, pseudo_rgb, info, device)
+                     cnt.astype(np.int32), info, device)
 
 
 def extent_term(log_scales, cfg):
@@ -675,29 +576,25 @@ def extent_term(log_scales, cfg):
 
 
 def e3_terms(means, log_scales, quats, rp, cfg):
-    """Các loss E3 (chưa nhân λ) trên các Gaussian đã chọn. Trả dict tensor.
-    extent (r6+): phạt 2 trục LỚN của Gaussian mặt đường vượt e3_extent_max (m). Lý do (lanecheck/lane_center_check.py, r1):
-    độ sâu SplatAD lấy theo TÂM hạt, hạt mặt đường rộng (trục lớn ~30-40 cm) làm tâm trung bình lệch về phía camera
-    ~0,6 m khi nhìn ngang từ gần (dịch làn) -> độ sâu gần hơn thật ~17%; loss dẹt chỉ giới hạn trục NHỎ."""
+    """Loss dẹt + pháp tuyến (chưa nhân λ) trên Gaussian mặt đường đã chọn, kèm khoảng cách tới mặt đất theo pháp tuyến
+    và |cos| lệch pháp tuyến (chỉ để ghi log). Trả dict tensor."""
     floor = float(np.log(cfg.e3_floor))
     flat = torch.relu(log_scales.min(-1).values - floor).mean()
-    extent = extent_term(log_scales, cfg)
     xy = means[:, :2].detach()
     with torch.no_grad():
         n_r = rp.normals(xy[:, 0], xy[:, 1])
         h = rp.hm(xy[:, 0], xy[:, 1])
     R = quat_to_rotmat(quats)
     n_g = R[torch.arange(R.shape[0], device=R.device), :, log_scales.argmin(-1)]
-    normal = (1 - (n_g * n_r).sum(-1).abs()).mean()
-    dist = (means[:, 2] - h) * n_r[:, 2]
-    anchor = F.smooth_l1_loss(dist / cfg.e3_delta, torch.zeros_like(dist), beta=1.0)
-    return {"flat": flat, "normal": normal, "anchor": anchor, "extent": extent, "_dist": dist.detach(), "_dot": (n_g * n_r).sum(-1).abs().detach()}
+    dot = (n_g * n_r).sum(-1).abs()
+    normal = (1 - dot).mean()
+    dist = (means[:, 2].detach() - h) * n_r[:, 2]
+    return {"flat": flat, "normal": normal, "_dist": dist, "_dot": dot.detach()}
 
 
 # ---------------------------------------------------------------------------
 # Vá SplatAD
 def install(cfg):
-    from nerfstudio.model_components.strategy import ADMCMCStrategy
     from nerfstudio.models import splatad as S
     from nerfstudio.pipelines import splatad_pipeline as SP
 
@@ -719,45 +616,36 @@ def install(cfg):
         if needs_road(cfg):
             dm = _CTX.get("dm")
             if dm is None:
-                raise RuntimeError("[E3] không lấy được datamanager khi dựng model (cần camera + ảnh để dựng mặt đường)")
+                raise RuntimeError("[E3] không lấy được datamanager khi dựng model (cần camera để dựng ô đường)")
             ds = dm.train_dataset
             self._e2.set_cameras(ds._dataparser_outputs.image_filenames, ds.cameras)
             dev = "cuda" if torch.cuda.is_available() else "cpu"
             t0 = time.time()
-            rp = build_road_prior(self._e2, prior.to(dev), pts, lambda i: ds.get_numpy_image(i), cfg, dev)
+            rp = build_road_prior(self._e2, prior.to(dev), pts, cfg, dev)
             self._e2.road = rp
             if getattr(cfg, "dstar_offset", False):
                 self._e2.cache = {}      # D* lúc bỏ phiếu ô đường tính trên bản đồ chưa nâng -> tính lại trên bản đồ RoadPrior
             inf = rp.info
             print(f"[E3] mặt đường: {inf['n_road_cells']:,} ô đường ({inf['road_area_m2']:.0f} m²) từ {inf['images_used']} ảnh; "
-                  f"{100 * inf['road_cells_with_lidar_frac']:.1f}% ô có lidar thật; {inf['n_pseudo_cells']:,} ô chỉ camera thấy "
-                  f"-> {inf['n_pseudo_points']:,} điểm giả; bản đồ nâng {inf['map_offset_cm']:.1f} cm cho khớp lidar mặt đường "
-                  f"({time.time() - t0:.0f}s)", flush=True)
+                  f"{100 * inf['road_cells_with_lidar_frac']:.1f}% ô có lidar thật; bản đồ nâng {inf['map_offset_cm']:.1f} cm "
+                  f"cho khớp lidar mặt đường ({time.time() - t0:.0f}s)", flush=True)
             if "single_plane_abs_residual_cm" in inf:
                 print(f"[E3] nếu coi cả đường là 1 mặt phẳng: lệch trung vị {inf['single_plane_abs_residual_cm']['p50']:.1f} cm, "
                       f"p90 {inf['single_plane_abs_residual_cm']['p90']:.1f} cm; độ nghiêng mặt đường p90 "
                       f"{inf['road_tilt_deg']['p90']:.1f}°", flush=True)
         orig_pop(self)
         print(f"[E2] khởi tạo: {self.num_points:,} Gaussian"
-              + (f" (đã bỏ {self._e2.init_removed:,} close_points dưới mặt đất)" if cfg.drop_ug_init else "")
-              + (f", thêm {self._e2.n_pseudo:,} điểm giả trên mặt đường" if cfg.e3_pseudo else ""), flush=True)
+              + (f" (đã bỏ {self._e2.init_removed:,} close_points dưới mặt đất)" if cfg.drop_ug_init else ""), flush=True)
 
     def create_gauss_param_dict(self, dyn, static_list, flip_actors_at_init=True):
         e2 = getattr(self, "_e2", None)
         if e2 is not None and len(static_list) == 1 and not e2.init_done:
             e2.init_done = True
-            new = static_list[0]
             if cfg.drop_ug_init:
-                new, n = filter_close_points(new, int(self.config.n_far_points), e2.prior.hm_full, cfg.init_margin)
+                new, n = filter_close_points(static_list[0], int(self.config.n_far_points), e2.prior.hm_full,
+                                             cfg.init_margin)
                 e2.init_removed = n
-            if cfg.e3_pseudo and e2.road is not None and len(e2.road.pseudo_xyz):
-                cap = cfg.e3_pseudo_max if cfg.e3_pseudo_max >= 0 else (e2.init_removed or len(e2.road.pseudo_xyz))
-                P = np.c_[e2.road.pseudo_xyz, e2.road.pseudo_rgb.astype(np.float32)]
-                if len(P) > cap:
-                    P = P[np.random.default_rng(0).choice(len(P), cap, replace=False)]
-                new = torch.cat([new, torch.as_tensor(P, dtype=new.dtype, device=new.device)], 0)
-                e2.n_pseudo = len(P)
-            static_list = [new]
+                static_list = [new]
         return orig_create(self, dyn, static_list, flip_actors_at_init)
 
     def get_camera_outputs(self, camera):
@@ -831,9 +719,9 @@ def install(cfg):
         return box["ed"], box["acc"], box["vm"]
 
     def virtual_loss(self, e2, cam_idx, step):
-        """(r9) Camera ảo: dịch camera train vừa dùng sang ngang ±U(vc_min, vc_max) m, render ED phần tĩnh ở 1/vc_down độ
-        phân giải, phạt MỘT PHÍA phần ED xa hơn mặt đường (lanecheck/lane_leak_check.py, r8: trọng số lọt qua lớp mặt
-        đường ở góc chưa train rơi vào hạt rất xa -> ED xa hơn thật; tia camera train đã có loss D* nên không thấy)."""
+        """Camera ảo: dịch camera train vừa dùng sang ngang ±U(vc_min, vc_max) m, render ED phần tĩnh ở 1/vc_down độ
+        phân giải, phạt MỘT PHÍA phần ED xa hơn mặt đường (trọng số lọt qua lớp mặt đường ở góc chưa train rơi vào hạt
+        rất xa -> ED xa hơn thật; tia camera train đã có loss D* nên không thấy)."""
         w = cfg.vc * e2.ramp(step)
         if w <= 0 or cam_idx is None or e2.road is None or step % max(cfg.vc_every, 1):
             return None
@@ -846,7 +734,7 @@ def install(cfg):
         cam.metadata["cam_idx"] = i
         vel = cam.metadata.get("velocities")
         lat = vc_lateral(cam.camera_to_worlds[0].float(), vel[0] if vel is not None else None)
-        g = e2.vc_gen            # RNG riêng (mặc định --vc-seed 0), không đụng RNG train; None = RNG chung (r9-r14)
+        g = e2.vc_gen            # RNG riêng (mặc định --vc-seed 0), không đụng RNG train; None = RNG chung (r13 đã train)
         mag = cfg.vc_min + (cfg.vc_max - cfg.vc_min) * float(torch.rand((), generator=g))
         sh = mag if float(torch.rand((), generator=g)) < 0.5 else -mag
         cam.camera_to_worlds[..., :3, 3] += sh * lat.to(cam.camera_to_worlds.dtype)
@@ -879,12 +767,6 @@ def install(cfg):
         e2 = getattr(self, "_e2", None)
         if e2 is None or not self.training:
             return ld
-        lam_op = self.config.mcmc_opacity_reg_lambda
-        if cfg.road_no_opacity_reg and lam_op and isinstance(self.strategy, ADMCMCStrategy):
-            road = e2.road_layer(self.means.detach(), self.id.detach(), int(self.dynamic_actors.n_actors))
-            ld["mcmc_opacity_reg"] = opacity_reg_excluding(self.opacities, road, lam_op)
-            if e2.due(int(self.step)):
-                e2.reg_last = {"reg_n_exempt": int(road.sum()), "reg_n_total": int(road.numel())}
         cam_idx = getattr(self, "_e2_cam", None)
         step = int(self.step)
         if cfg.depth_loss and "image" in batch and cam_idx is not None and outputs.get("depth") is not None:
@@ -905,7 +787,7 @@ def install(cfg):
                 ld["vc_depth_loss"] = l
         if e2.road is not None:
             ld.update(e2.e3_loss(self.means, self.scales, self.quats, self.id.detach(),
-                                 int(self.dynamic_actors.n_actors), step, opacities=self.opacities))
+                                 int(self.dynamic_actors.n_actors), step))
         e2.tick(step)
         self._e2_cam = None
         self._e2_vm = None
@@ -942,7 +824,7 @@ def install(cfg):
                 Path(cfg.out).mkdir(parents=True, exist_ok=True)
                 info = {"e2": vars(cfg), "ground_map": e2.prior.info, "init_removed": e2.init_removed}
                 if e2.road is not None:
-                    info.update({"road": e2.road.info, "n_pseudo_init": e2.n_pseudo})
+                    info["road"] = e2.road.info
                     traj = ds.cameras.camera_to_worlds.reshape(-1, 3, 4)[:, :, 3].detach().cpu().numpy()
                     e2.road.save(Path(cfg.out) / "road_prior.npz", {"cam_traj": traj.astype(np.float32)})
                 (Path(cfg.out) / "e2_config.json").write_text(json.dumps(info, indent=1, default=str))
@@ -953,16 +835,12 @@ def install(cfg):
     M.get_loss_dict = get_loss_dict
     P.__init__ = pipe_init
     print(f"[E2] đã vá SplatAD: depth_loss={cfg.depth_loss} (λ {cfg.lam}, từ bước {cfg.start}), "
-          f"drop_ug_init={cfg.drop_ug_init}, road_no_opacity_reg={cfg.road_no_opacity_reg} (phạm vi: "
-          f"{'chỉ ô đường' if cfg.reg_scope == 'road' else 'mọi ô sát mặt đất'}); D* theo pose {cfg.dstar_pose}, "
+          f"drop_ug_init={cfg.drop_ug_init}; D* theo pose {cfg.dstar_pose}, "
           f"bản đồ {'đã nâng (RoadPrior)' if cfg.dstar_offset else 'chưa nâng (GroundPrior)'}", flush=True)
     if e3_enabled(cfg):
-        print(f"[E3] bật: điểm giả={cfg.e3_pseudo}, λ dẹt {cfg.e3_flat} (sàn {1000 * cfg.e3_floor:.0f} mm), λ pháp tuyến "
-              f"{cfg.e3_normal}, λ neo {cfg.e3_anchor} (δ {100 * cfg.e3_delta:.0f} cm), dải mặt đường ±{cfg.e3_band} m, "
-              f"λ độ rộng {cfg.e3_extent} (trục lớn ≤ {100 * cfg.e3_extent_max:.0f} cm"
-              f"{', cả hạt DƯỚI mặt đường' if cfg.e3_extent_down else ''}), λ độ đục hạt dưới đất {cfg.e3_deep} "
-              f"(sâu hơn {100 * cfg.e3_deep_margin:.0f} cm"
-              f"{f'; cả ô KHÔNG phải đường, sâu hơn {100 * cfg.e3_deep_margin_off:.0f} cm' if cfg.e3_deep_all else ''})", flush=True)
+        print(f"[E3] bật: λ dẹt {cfg.e3_flat} (sàn {1000 * cfg.e3_floor:.0f} mm), λ pháp tuyến {cfg.e3_normal}, "
+              f"dải mặt đường ±{cfg.e3_band} m, λ độ rộng {cfg.e3_extent} (trục lớn ≤ {100 * cfg.e3_extent_max:.0f} cm, "
+              f"dải + mọi hạt dưới mặt đường)", flush=True)
     if cfg.vc:
         print(f"[VC] bật camera ảo: λ {cfg.vc}, dịch ngang ±{cfg.vc_min}–{cfg.vc_max} m, mỗi {cfg.vc_every} bước, độ phân giải "
               f"1/{cfg.vc_down}, chỉ phạt ED xa hơn (1 + {cfg.vc_margin}) D*, pixel đường D* ≤ {cfg.vc_dmax} m, "
@@ -983,61 +861,42 @@ def parse(argv):
     ap.add_argument("--e2-ds", dest="ds", type=int, default=4, help="Phải trùng --ds của road_masks.py")
     ap.add_argument("--e2-drop-ug-init", dest="drop_ug_init", type=b, default=True)
     ap.add_argument("--e2-init-margin", dest="init_margin", type=float, default=0.5)
-    ap.add_argument("--e2-road-no-opacity-reg", dest="road_no_opacity_reg", type=b, default=True)
-    ap.add_argument("--e2-road-band", dest="road_band", type=float, default=0.3)
-    ap.add_argument("--e2-reg-scope", dest="reg_scope", choices=["all", "road"], default="all",
-                    help="Miễn phạt độ đục cho lớp sát mặt đất ở: mọi ô bản đồ (all, như E2 gốc) / chỉ ô đường (road)")
     ap.add_argument("--e2-dstar-pose", dest="dstar_pose", choices=["c2w", "viewmat"], default="viewmat",
-                    help="Pose để tính D* camera thật: viewmat gsplat thật sự render (mặc định, khớp camera ảo) / c2w dataset (r1-r14 đã train)")
+                    help="Pose để tính D* camera thật: viewmat gsplat thật sự render (mặc định, khớp camera ảo) / "
+                         "c2w dataset (r1, r13 đã train)")
     ap.add_argument("--e2-dstar-offset", dest="dstar_offset", type=b, default=True,
-                    help="D* (camera thật + ảo) dùng bản đồ đã nâng cho khớp lidar mặt đường (cùng bề mặt với E3; mặc định). "
-                         "False = bản đồ chưa nâng như r1-r14 đã train. Chỉ có tác dụng khi có RoadPrior (E3 hoặc --vc)")
+                    help="D* (camera thật + ảo) dùng bản đồ đã nâng cho khớp lidar mặt đường (mặc định). False = bản đồ "
+                         "chưa nâng như r1, r13 đã train. Chỉ có tác dụng khi có RoadPrior (--e3-* hoặc --vc)")
     ap.add_argument("--e2-cell", dest="cell", type=float, default=0.5)
     ap.add_argument("--e2-log-every", dest="log_every", type=int, default=500)
-    ap.add_argument("--e2-out", dest="out", default=None, help="Thư mục ghi e2_config.json + e2_log.jsonl")
-    # E3: mặt đường hình học (mặc định tắt hết -> hành vi y hệt E2)
-    ap.add_argument("--e3-pseudo", dest="e3_pseudo", type=b, default=False, help="Thêm điểm khởi tạo giả trên ô đường chưa có lidar")
+    ap.add_argument("--e2-out", dest="out", default=None, help="Thư mục ghi e2_config.json + e2_log.jsonl + road_prior.npz")
+    # Hình học Gaussian mặt đường (mặc định tắt)
     ap.add_argument("--e3-flat", dest="e3_flat", type=float, default=0.0, help="λ loss dẹt (0 = tắt)")
     ap.add_argument("--e3-normal", dest="e3_normal", type=float, default=0.0, help="λ loss pháp tuyến (0 = tắt)")
-    ap.add_argument("--e3-anchor", dest="e3_anchor", type=float, default=0.0, help="λ loss neo mềm (0 = tắt)")
     ap.add_argument("--e3-band", dest="e3_band", type=float, default=0.3, help="Gaussian mặt đường: tâm cách mặt đất ≤ (m)")
     ap.add_argument("--e3-floor", dest="e3_floor", type=float, default=0.003, help="Độ dày tối thiểu mục tiêu (m)")
-    ap.add_argument("--e3-delta", dest="e3_delta", type=float, default=0.03, help="δ của Huber trong loss neo (m)")
     ap.add_argument("--e3-extent", dest="e3_extent", type=float, default=0.0,
-                    help="λ loss độ rộng: phạt 2 trục lớn của Gaussian mặt đường vượt --e3-extent-max (0 = tắt, như r1/r5)")
+                    help="λ loss độ rộng: phạt 2 trục lớn vượt --e3-extent-max của Gaussian tĩnh trên ô đường có tâm "
+                         "≤ mặt đất + e3_band (dải mặt đường + mọi hạt bên dưới); 0 = tắt")
     ap.add_argument("--e3-extent-max", dest="e3_extent_max", type=float, default=0.10, help="Trục lớn tối đa mục tiêu (m)")
-    ap.add_argument("--e3-extent-down", dest="e3_extent_down", type=b, default=False,
-                    help="(r8) loss độ rộng áp cho mọi hạt tĩnh trên ô đường có tâm ≤ mặt đất + e3_band (không giới hạn dưới)")
-    ap.add_argument("--e3-deep", dest="e3_deep", type=float, default=0.0,
-                    help="(r8) λ phạt độ đục (sigmoid, trung bình) hạt tĩnh trên ô đường có tâm sâu hơn --e3-deep-margin (0 = tắt)")
-    ap.add_argument("--e3-deep-margin", dest="e3_deep_margin", type=float, default=0.05, help="(r8) độ sâu dưới mặt đất (m)")
-    ap.add_argument("--e3-deep-all", dest="e3_deep_all", type=b, default=False,
-                    help="(r11) phạt độ đục hạt dưới đất ở MỌI ô có độ cao prior (cần --e3-deep > 0)")
-    ap.add_argument("--e3-deep-margin-off", dest="e3_deep_margin_off", type=float, default=0.3,
-                    help="(r11) ô KHÔNG phải đường: chỉ phạt hạt sâu hơn mức này (m), tránh đụng lề / rãnh")
-    # r9: camera ảo (mặc định tắt)
-    ap.add_argument("--vc", dest="vc", type=float, default=0.0, help="(r9) λ loss độ sâu một phía ở camera ảo (0 = tắt)")
-    ap.add_argument("--vc-min", dest="vc_min", type=float, default=0.5, help="(r9) dịch ngang tối thiểu (m)")
-    ap.add_argument("--vc-max", dest="vc_max", type=float, default=2.0, help="(r9) dịch ngang tối đa (m)")
-    ap.add_argument("--vc-margin", dest="vc_margin", type=float, default=0.05, help="(r9) chỉ phạt ED > (1 + margin) D*")
-    ap.add_argument("--vc-down", dest="vc_down", type=int, default=4, help="(r9) render camera ảo ở 1/vc_down độ phân giải")
-    ap.add_argument("--vc-ds", dest="vc_ds", type=int, default=2, help="(r9) tính D* mỗi ds x ds pixel của ảnh đã thu nhỏ")
-    ap.add_argument("--vc-every", dest="vc_every", type=int, default=1, help="(r9) mỗi bao nhiêu bước dùng 1 camera ảo")
-    ap.add_argument("--vc-dmax", dest="vc_dmax", type=float, default=30.0, help="(r9) chỉ giám sát pixel có D* ≤ (m)")
-    ap.add_argument("--vc-acc", dest="vc_acc", type=float, default=0.05, help="(r9) bỏ pixel có độ đục tích luỹ < mức này")
-    ap.add_argument("--vc-seed", dest="vc_seed", type=int, default=0,
-                    help="Seed RNG riêng cho độ dịch camera ảo (mặc định 0); -1 = RNG chung như r9-r14 đã train "
-                         "(làm đổi chuỗi ngẫu nhiên của cả lần train)")
-    ap.add_argument("--vc-max-fail-frac", dest="vc_max_fail_frac", type=float, default=0.05,
-                    help="Dừng train nếu trong một khoảng log (--e2-log-every bước) quá tỉ lệ này số lần render camera ảo bị lỗi")
-    ap.add_argument("--e3-pseudo-max", dest="e3_pseudo_max", type=int, default=-1,
-                    help="Số điểm giả tối đa; -1 = bằng số close_points đã bỏ (giữ tổng Gaussian ≤ gốc)")
-    ap.add_argument("--e3-pseudo-per-cell", dest="e3_pseudo_per_cell", type=int, default=4)
-    ap.add_argument("--e3-lidar-min", dest="e3_lidar_min", type=int, default=1,
-                    help="Ô đường có ít hơn số điểm lidar sát đất này thì rải điểm giả")
     ap.add_argument("--e3-road-frac", dest="e3_road_frac", type=float, default=0.6,
                     help="Ô là đường nếu ≥ tỉ lệ này số tia mặt đất rơi vào ô thuộc mask đường")
     ap.add_argument("--e3-min-votes", dest="e3_min_votes", type=int, default=3)
+    # Camera ảo (mặc định tắt)
+    ap.add_argument("--vc", dest="vc", type=float, default=0.0, help="λ loss độ sâu một phía ở camera ảo (0 = tắt)")
+    ap.add_argument("--vc-min", dest="vc_min", type=float, default=0.5, help="dịch ngang tối thiểu (m)")
+    ap.add_argument("--vc-max", dest="vc_max", type=float, default=2.0, help="dịch ngang tối đa (m)")
+    ap.add_argument("--vc-margin", dest="vc_margin", type=float, default=0.05, help="chỉ phạt ED > (1 + margin) D*")
+    ap.add_argument("--vc-down", dest="vc_down", type=int, default=4, help="render camera ảo ở 1/vc_down độ phân giải")
+    ap.add_argument("--vc-ds", dest="vc_ds", type=int, default=2, help="tính D* mỗi ds x ds pixel của ảnh đã thu nhỏ")
+    ap.add_argument("--vc-every", dest="vc_every", type=int, default=1, help="mỗi bao nhiêu bước dùng 1 camera ảo")
+    ap.add_argument("--vc-dmax", dest="vc_dmax", type=float, default=30.0, help="chỉ giám sát pixel có D* ≤ (m)")
+    ap.add_argument("--vc-acc", dest="vc_acc", type=float, default=0.05, help="bỏ pixel có độ đục tích luỹ < mức này")
+    ap.add_argument("--vc-seed", dest="vc_seed", type=int, default=0,
+                    help="Seed RNG riêng cho độ dịch camera ảo (mặc định 0); -1 = RNG chung như r13 đã train "
+                         "(làm đổi chuỗi ngẫu nhiên của cả lần train)")
+    ap.add_argument("--vc-max-fail-frac", dest="vc_max_fail_frac", type=float, default=0.05,
+                    help="Dừng train nếu trong một khoảng log (--e2-log-every bước) quá tỉ lệ này số lần render camera ảo bị lỗi")
     if "--" in argv:
         k = argv.index("--")
         mine, rest = argv[:k], argv[k + 1:]
@@ -1045,7 +904,7 @@ def parse(argv):
         mine, rest = argv, []
     cfg = ap.parse_args(mine)
     if (cfg.depth_loss or needs_road(cfg)) and not cfg.masks:
-        ap.error("--e2-depth-loss True / E3 / --e2-reg-scope road cần --e2-masks")
+        ap.error("--e2-depth-loss True / --e3-* / --vc cần --e2-masks")
     return cfg, rest
 
 

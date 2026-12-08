@@ -1,28 +1,22 @@
 #!/usr/bin/env python3
-"""Chế độ bài báo SplatAD trên server GPU riêng (thay notebook 05 + 06 với PAPER = True trên Kaggle).
+"""Toàn bộ quy trình của model chốt r13 trên server GPU riêng: dữ liệu, mask đường, train, đo, so sánh, hình + video.
 
 Điều kiện train như bài báo SplatAD: 30001 bước, MCMC tối đa 5 triệu Gaussian, 6 camera, lịch độ phân giải + learning rate
-mặc định của code gốc. 4 run, mỗi run 1 GPU, xếp hàng trên các GPU được chọn:
+mặc định của code gốc. Mỗi run 1 GPU, xếp hàng trên các GPU được chọn (thành phần: xem splatad_e2.py):
     base   SplatAD gốc train lại (qua splatad_e2.py, mọi thay đổi tắt)
-    e2     + loss độ sâu mặt đường D*, bỏ init dưới đất, không phạt độ đục mặt đường
-    e3     E2 + mặt đường hình học (điểm giả, Gaussian dẹt, pháp tuyến, neo mềm)
-    e3_nd  như e3, tắt loss độ sâu
-    e2nf   ablation: e2 + loss pháp tuyến + loss dẹt (không điểm giả, không neo)
-Vòng cuối (docs/03 mục 5.8, `--runs final` = r1 r2 r2b r3 r4):
-    r1     e2nf nhưng vẫn phạt độ đục mọi nơi (bỏ thay đổi 3)
-    r2     e2nf, chỉ miễn phạt độ đục trên Ô ĐƯỜNG
-    r2b    e2, chỉ miễn phạt độ đục trên Ô ĐƯỜNG
-    r3     r2 + MCMC dời/thêm Gaussian tới bước 25000 (gốc: 15000)
-    r4     base + MCMC tới bước 25000
-Chạy thêm sau khi server reset (bản mã code_r1: đúng mã đã tạo r1, chỉ thêm r5; kết quả ở work/paper_084_r5):
-    r5     e3 nhưng vẫn phạt độ đục mọi nơi (r1 + điểm giả + neo): có giữ được hình học dịch làn mà không hại ảnh không
-    <run>_s<seed>   run bất kỳ với seed khác, vd. base_s43, r2_s43 (gốc: seed 42)
+    r16    phương pháp đề xuất: cùng thành phần với r13 (loss độ sâu D*, bỏ init dưới đất, loss dẹt + pháp tuyến,
+           loss độ rộng, camera ảo), train bằng mặc định hiện tại của mã
+    r15    ablation: r16 bỏ camera ảo
+    r1     ablation: r16 bỏ loss độ rộng và camera ảo
+    <run>_s<seed>   run bất kỳ với seed khác, vd. base_s43, r16_s43 (gốc: seed 42)
+Checkpoint r13 gốc train bằng lanecheck/train.sh (bash train.sh r13 tái lập đúng hành vi mã lúc đó).
 Rồi đo mặt đường (bản đồ lidar EVAL, frame eval), PSNR/SSIM/LPIPS/FID, bảng so sánh, độ kín/phẳng khi dịch làn
-(compare/flatness.md), phép đo bổ sung (compare/nvs_check.md, xem nvs_check.py), hình + video (gốc / E2 / E3).
+(compare/flatness.md), phép đo bổ sung (compare/nvs_check.md, xem nvs_check.py), hình + video.
 
 Chạy (trong tmux, bằng python3 hệ thống: script này chỉ dùng thư viện chuẩn):
-    python3 ~/splatad_paper/server/paper_run.py run --quick     # chạy thử ~30-40 phút: 1001 bước, base + e3, kiểm tra VRAM 5 triệu Gaussian
-    python3 ~/splatad_paper/server/paper_run.py run             # chạy thật; chạy lại lệnh này để tiếp tục nếu bị ngắt
+    python3 ~/splatad_paper/server/paper_run.py run --quick     # chạy thử ~30-40 phút: 1001 bước, kiểm tra VRAM 5 triệu Gaussian
+    python3 ~/splatad_paper/server/paper_run.py run             # base + r16; chạy lại lệnh này để tiếp tục nếu bị ngắt
+    python3 ~/splatad_paper/server/paper_run.py run --runs all  # base + r1 + r15 + r16 (đủ ablation)
     python3 ~/splatad_paper/server/paper_run.py status          # tiến độ train
 Mọi bước đã xong thì bỏ qua (checkpoint lưu mỗi 2000 bước; train tiếp từ checkpoint mới nhất).
 """
@@ -52,29 +46,18 @@ CAMS = "front front_left front_right back left right"          # như checkpoint
 PROBE_CAMERAS = "front_camera left_camera right_camera"            # như notebook 05/06
 SHOW = ["front_camera", "left_camera"]
 ALL_CAMS = ["front_camera", "front_left_camera", "front_right_camera", "back_camera", "left_camera", "right_camera"]
-E3_FLAGS = ("--e3-pseudo True --e3-flat 0.1 --e3-normal 0.1 --e3-anchor 0.1 --e3-band 0.3 --e3-floor 0.003 "
-            "--e3-delta 0.03")
+_R1 = "--e2-depth-loss True --e2-drop-ug-init True --e3-flat 0.1 --e3-normal 0.1 --e3-band 0.3 --e3-floor 0.003"
+_EXT = "--e3-extent 0.1 --e3-extent-max 0.10"
+_VC = "--vc 0.1 --vc-min 0.5 --vc-max 2.0 --vc-margin 0.05 --vc-down 4 --vc-every 1"
 RUNS = {
-    "base":  "--e2-depth-loss False --e2-drop-ug-init False --e2-road-no-opacity-reg False",
-    "e2":    "--e2-depth-loss True  --e2-drop-ug-init True  --e2-road-no-opacity-reg True",
-    "e3":    "--e2-depth-loss True  --e2-drop-ug-init True  --e2-road-no-opacity-reg True " + E3_FLAGS,
-    "e3_nd": "--e2-depth-loss False --e2-drop-ug-init True  --e2-road-no-opacity-reg True " + E3_FLAGS,
-    # ablation: E2 + loss pháp tuyến + loss dẹt (bỏ điểm giả, bỏ neo) -> phần nào của E3 thật sự cần
-    "e2nf":  "--e2-depth-loss True  --e2-drop-ug-init True  --e2-road-no-opacity-reg True "
-             "--e3-pseudo False --e3-flat 0.1 --e3-normal 0.1 --e3-anchor 0 --e3-band 0.3 --e3-floor 0.003",
+    "base": "--e2-depth-loss False --e2-drop-ug-init False",
+    "r1":   _R1,
+    "r15":  f"{_R1} {_EXT}",
+    "r16":  f"{_R1} {_EXT} {_VC}",
 }
-NF_FLAGS = "--e3-pseudo False --e3-flat 0.1 --e3-normal 0.1 --e3-anchor 0 --e3-band 0.3 --e3-floor 0.003"
-_E2 = "--e2-depth-loss True  --e2-drop-ug-init True  "
-RUNS.update({
-    "r1":  _E2 + "--e2-road-no-opacity-reg False " + NF_FLAGS,
-    "r2":  _E2 + "--e2-road-no-opacity-reg True --e2-reg-scope road " + NF_FLAGS,
-    "r2b": _E2 + "--e2-road-no-opacity-reg True --e2-reg-scope road",
-    "r3":  _E2 + "--e2-road-no-opacity-reg True --e2-reg-scope road " + NF_FLAGS,
-    "r4":  RUNS["base"],
-})
-RUNS["r5"] = _E2 + "--e2-road-no-opacity-reg False " + E3_FLAGS
-EXTRA = {r: "--pipeline.model.stop-split-at 25000" for r in ("r3", "r4")}      # cờ train riêng của từng run
-GROUPS = {"final": ["r1", "r2", "r2b", "r3", "r4"]}
+EXTRA = {}      # cờ train riêng của từng run (nếu có)
+GROUPS = {"all": ["base", "r1", "r15", "r16"]}
+MAIN = "r16"    # model đề xuất: nguồn road_prior.npz để đo, hình + video
 
 
 def split_seed(run):
@@ -94,9 +77,7 @@ def train_extra(run):
     return " ".join(x for x in (EXTRA.get(b, ""), f"--machine.seed {seed}" if seed is not None else "") if x)
 
 
-# road_prior.npz của scene 084: 7 run cũ (e3, e3_nd, e2nf, r1, r2, r2b, r3) giống nhau từng byte
-PRIOR_SHA = "043d4509e128f531b6b5d48efb8bb5b42aef349fa6df02c4cfc52bdb4234a309"
-MASK_SHA = "a00934318a7371e33a1038c001fd7c3141bb6876578af6007a2469df3116cd26"
+MASK_SHA = "a00934318a7371e33a1038c001fd7c3141bb6876578af6007a2469df3116cd26"     # mask đường đã dùng cho r1, r13
 
 
 def sha256(p):
@@ -104,15 +85,13 @@ def sha256(p):
 
 
 def find_prior(cfg):
-    """Ô đường để đo: của e3 nếu có, không thì của run đã train (nội dung như nhau vì chỉ phụ thuộc mask + lidar train)."""
-    for r in ["e3"] + [x for x in known_runs(cfg) if x != "e3"]:
+    """Ô đường để đo: của MAIN nếu có, không thì của run khác đã train (như nhau vì chỉ phụ thuộc mask + lidar train)."""
+    for r in [MAIN] + [x for x in known_runs(cfg) if x != MAIN]:
         p = cfg.logs / r / "road_prior.npz"
         if p.exists():
-            same = sha256(p) == PRIOR_SHA
-            log(f"Ô đường để đo: {p} " + ("(giống hệt các run cũ)" if same else
-                "!! KHÁC sha256 với các run cũ: gửi lại file này để đối chiếu từng mảng trước khi so r5 với run cũ"), cfg)
+            log(f"Ô đường để đo: {p}", cfg)
             return p
-    return cfg.logs / "e3" / "road_prior.npz"
+    return cfg.logs / MAIN / "road_prior.npz"
 
 
 FLAT_SHIFTS = "0 1 2 3"
@@ -124,12 +103,12 @@ class Cfg:
         self.a = a
         self.quick = a.quick
         self.tag = "-paper" + ("-quick" if a.quick else "")
-        self.work = ROOT / "work" / f"paper_{SEQ}_r5{'_quick' if a.quick else ''}"     # riêng: không đè paper_084 (10 model) khi kéo về máy
+        self.work = ROOT / "work" / f"paper_{SEQ}_r13{'_quick' if a.quick else ''}"     # riêng: không đè kết quả cũ (paper_084*)
         self.out_root = self.work / "splatad_outputs"
         self.logs = self.work / "logs"
         self.masks = self.work / f"road_masks_{SEQ}.npz"
         self.iters = 1001 if a.quick else a.iters
-        runs = [x for n in (a.runs or ["r5"]) for x in GROUPS.get(n, [n])]
+        runs = [x for n in (a.runs or ["base", MAIN]) for x in GROUPS.get(n, [n])]
         self.runs = list(dict.fromkeys(runs))
         start, ramp = (100, 100) if a.quick else (1000, 1000)
         self.e2_args = f"--e2-lambda 0.1 --e2-start {start} --e2-ramp {ramp} --e2-dmax 40"
@@ -248,14 +227,14 @@ def step_data(cfg):
 
 def step_masks(cfg):
     saved = ROOT / "assets" / f"road_masks_{SEQ}.npz"
-    if not cfg.masks.exists() and saved.exists() and not cfg.a.dry_run:      # đúng mask của 10 run cũ
+    if not cfg.masks.exists() and saved.exists() and not cfg.a.dry_run:      # đúng mask đã dùng cho r1, r13
         assert sha256(saved) == MASK_SHA, f"{saved} khác mask cũ"
         cfg.work.mkdir(parents=True, exist_ok=True)
         shutil.copy(saved, cfg.masks)
-        log("Dùng lại mask đường của 10 run cũ", cfg)
+        log("Dùng lại mask đường đã dùng cho r1, r13", cfg)
         return
     if cfg.masks.exists() and sha256(cfg.masks) == MASK_SHA:
-        log("Mask đường của 10 run cũ đã có", cfg)
+        log("Mask đường đã dùng cho r1, r13 đã có", cfg)
         return
     if cfg.masks.exists() and glob.glob(f"{cfg.work}/01_segment_map/*.jpg"):
         log("Mask đường đã có", cfg)
@@ -402,8 +381,7 @@ def step_flat(cfg, models):
     if jobs:
         log(f"Đo độ kín/phẳng khi dịch làn: {[j[0] for j in jobs]}", cfg)
         gpu_pool(jobs, cfg)
-    order = [n for n in ("base", "e2", "e2nf", "e3", "e3_nd") if n in models] + \
-            [n for n in models if n not in ("base", "e2", "e2nf", "e3", "e3_nd")]
+    order = [n for n in RUNS if n in models] + [n for n in models if n not in RUNS]
     runs = " ".join(f"--run {n}={d}/{n}/flat" for n in order if (d / n / "flat" / "flat.json").exists())
     if not runs:
         return
@@ -413,12 +391,12 @@ def step_flat(cfg, models):
 
 
 def step_visuals(cfg, models):
-    prior = cfg.logs / "e3" / "road_prior.npz"
-    if "e3" not in models or not prior.exists():
-        log(f"Bỏ qua hình + video: e3 chưa train xong hoặc thiếu {prior}", cfg)
+    prior = cfg.logs / MAIN / "road_prior.npz"
+    if MAIN not in models or not prior.exists():
+        log(f"Bỏ qua hình + video: {MAIN} chưa train xong hoặc thiếu {prior}", cfg)
         return
     vraw = cfg.work / "vis_raw"
-    vis = [n for n in ("base", "e2", "e3") if n in models]
+    vis = [n for n in ("base", "r1", MAIN) if n in models]
     jobs = [(f"vis_{n}", f"{ENV}/bin/python {TOOLS}/e3_visuals.py render --load-config {models[n]} --label {n} "
                          f"--out {vraw}/{n} --prior {prior} --masks {cfg.masks} --camera {' '.join(SHOW)} --split eval "
                          f"--shifts 0 1 2 --ds 2 {cfg.vmaxf}" + (" --common" if n == "base" else ""),
@@ -430,7 +408,7 @@ def step_visuals(cfg, models):
     if "base" in vis:      # mask đường căn theo ảnh đã cắt đáy (back_camera)
         sh(f"{TENV}/bin/python {TOOLS}/e3_visuals.py remask --raw {vraw}/base --masks {cfg.masks}",
            cfg.logs / "vis_remask.log", cfg=cfg)
-    logs = " ".join(f"--e3log {r}={cfg.logs}/{r}/e2_log.jsonl" for r in ("e2", "e3", "e3_nd")
+    logs = " ".join(f"--e3log {r}={cfg.logs}/{r}/e2_log.jsonl" for r in ("r1", "r15", MAIN)
                     if (cfg.logs / r / "e2_log.jsonl").exists())
     rc = sh(f"{TENV}/bin/python {TOOLS}/e3_visuals.py compose --raw {vraw} --models {' '.join(vis)} --prior {prior} "
             f"{logs} --out {cfg.work}/visuals", cfg.logs / "compose.log", cfg=cfg)
@@ -533,17 +511,17 @@ def cmd_status(cfg):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["run", "status"])
-    ap.add_argument("--quick", action="store_true", help="Chạy thử: 1001 bước, r5, vài frame, bỏ render eval")
+    ap.add_argument("--quick", action="store_true", help="Chạy thử: 1001 bước, vài frame, bỏ render eval")
     ap.add_argument("--gpus", type=int, nargs="+", default=[1, 2], help="GPU dùng (mặc định 1 2: GPU 0 đang có người dùng)")
     ap.add_argument("--per-gpu", type=int, default=1, help="Số tiến trình mỗi GPU (48 GB: thử 2 nếu GPU chưa bận hết)")
     ap.add_argument("--runs", nargs="+", type=run_arg, default=None,
-                    help=f"Run cần train (mặc định: r5). Nhóm: {GROUPS}. Seed khác: <run>_s<seed>. "
+                    help=f"Run cần train (mặc định: base {MAIN}). Nhóm: {GROUPS}. Seed khác: <run>_s<seed>. "
                          "Phần đo luôn gồm mọi run đã train xong")
     ap.add_argument("--iters", type=int, default=30001)
     ap.add_argument("--cap", type=int, default=5_000_000, help="Số Gaussian tối đa (bài báo: 5 triệu)")
     steps = ["data", "masks", "train", "probe", "eval", "lidar", "nvs", "compare", "flat", "visuals", "clips"]
     ap.add_argument("--steps", nargs="+", default=steps, choices=steps)
-    ap.add_argument("--clip-models", nargs="+", default=["base", "e2", "e3"], type=run_arg,
+    ap.add_argument("--clip-models", nargs="+", default=["base", MAIN], type=run_arg,
                     help="Model làm clip (mỗi model x 6 camera)")
     ap.add_argument("--no-eval", action="store_true", help="Bỏ render eval PSNR/SSIM/LPIPS/FID")
     ap.add_argument("--dry-run", action="store_true", help="Chỉ in lệnh, không chạy")

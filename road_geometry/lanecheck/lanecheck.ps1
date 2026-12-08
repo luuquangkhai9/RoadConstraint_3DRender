@@ -1,11 +1,11 @@
 ﻿# Bước 0: kiểm chứng lỗi độ sâu camera phải khi dịch làn (lane_depth_check.py) trên server, không train lại.
 #
 #   powershell -ExecutionPolicy Bypass -File road_geometry\lanecheck\lanecheck.ps1          # gửi mã vào ~/splatad_paper/lanecheck (không tự chạy)
-#   powershell -ExecutionPolicy Bypass -File road_geometry\lanecheck\lanecheck.ps1 -Pull    # kéo out/ + log đo + log train r6/r7 về server_results\lanecheck
+#   powershell -ExecutionPolicy Bypass -File road_geometry\lanecheck\lanecheck.ps1 -Pull    # kéo out/ + log đo + log train về server_results\lanecheck
 #   powershell -ExecutionPolicy Bypass -File road_geometry\lanecheck\lanecheck.ps1 -PullFigs  # kéo bộ ảnh báo cáo figs/ (lc.sh fig) về server_results\lanecheck\figs
-#   powershell -ExecutionPolicy Bypass -File road_geometry\lanecheck\lanecheck.ps1 -PullCkpt r6   # kéo checkpoint gọn (~550 MB, chỉ trọng số) về
-#                                                       server_results\paper_084_r6\ckpt_backup\r6 (render / đo lại được, không train tiếp được)
-# Chạy đo trên server: bash ~/splatad_paper/lanecheck/lc.sh test | r1 | all | show
+#   powershell -ExecutionPolicy Bypass -File road_geometry\lanecheck\lanecheck.ps1 -PullCkpt r13  # kéo checkpoint gọn (~550 MB, chỉ trọng số) về
+#                                                       server_results\paper_084_r6\ckpt_backup\<run> (render / đo lại được, không train tiếp được)
+# Chạy đo trên server: bash ~/splatad_paper/lanecheck/lc.sh test | r13 | all | show
 #
 # Chỉ ghi vào ~/splatad_paper/lanecheck trên server (không đụng splatad_tools/, work/). Bạn chỉ gõ mật khẩu.
 param(
@@ -56,7 +56,7 @@ stty echo 2>/dev/null
     if (Test-Path $Stage) { Remove-Item -Recurse -Force $Stage }
     New-Item -ItemType Directory -Force $Stage | Out-Null
     Copy-Item (Join-Path $Repo "road_geometry\splatad_tools\*.py") $Stage
-    Copy-Item (Join-Path $PSScriptRoot "lane_depth_check.py"), (Join-Path $PSScriptRoot "lane_weight_check.py"), (Join-Path $PSScriptRoot "lane_center_check.py"), (Join-Path $PSScriptRoot "lane_leak_check.py"), (Join-Path $PSScriptRoot "lane_viz.py"), (Join-Path $PSScriptRoot "gauss_strips.py"), (Join-Path $PSScriptRoot "diag.sh"),(Join-Path $PSScriptRoot "lc.sh"), (Join-Path $PSScriptRoot "train.sh"), (Join-Path $PSScriptRoot "ev.sh"), (Join-Path $PSScriptRoot "all.sh"),(Join-Path $PSScriptRoot "find_cfg.sh") $Stage
+    Copy-Item (Join-Path $PSScriptRoot "lane_depth_check.py"), (Join-Path $PSScriptRoot "lane_center_check.py"), (Join-Path $PSScriptRoot "lane_viz.py"), (Join-Path $PSScriptRoot "gauss_strips.py"), (Join-Path $PSScriptRoot "diag.sh"),(Join-Path $PSScriptRoot "lc.sh"), (Join-Path $PSScriptRoot "train.sh"), (Join-Path $PSScriptRoot "ev.sh"), (Join-Path $PSScriptRoot "all.sh"),(Join-Path $PSScriptRoot "find_cfg.sh") $Stage
     Copy-Item (Join-Path $Repo "server_results\paper_084\logs\r1\road_prior.npz") $Stage
     $Tgz = Join-Path $Tmp "bundle.tgz"
     Push-Location $Stage
@@ -72,7 +72,7 @@ $B64
 __LC_EOF__
 base64 -d .b64 > .tgz && echo "$Sha  .tgz" | sha256sum -c --status && tar xzf .tgz && rm -f .b64 .tgz && sed -i 's/\r`$//' *.sh && echo "LC_UNPACK_OK" || echo "LC_UNPACK_FAILED"
 rm -f run.sh
-for r in r1 r5; do echo "== checkpoint `$r: `$(bash find_cfg.sh `$r)"; done
+for r in base r1 r13; do echo "== checkpoint `$r: `$(bash find_cfg.sh `$r)"; done
 echo "LC_SENT"
 stty echo 2>/dev/null
 

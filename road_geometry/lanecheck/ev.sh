@@ -1,6 +1,6 @@
 #!/bin/bash
 # Đo chất lượng ảnh của model đã train (chạy trên server, nên trong tmux), CÙNG cách đã đo r1 (paper_run.py):
-#   bash ev.sh r6 r7 r8      mỗi model: render_eval.py (PSNR/SSIM/LPIPS frame eval + FID ảnh dịch làn 2/3 m)
+#   bash ev.sh r15 r16       mỗi model: render_eval.py (PSNR/SSIM/LPIPS frame eval + FID ảnh dịch làn 2/3 m)
 #                            + nvs_check.py (PSNR vùng đường / ngoài đường, PSNR dịch làn 0-3 m so với ảnh thật warp, lidar)
 #   bash ev.sh show          in lại PSNR/SSIM/LPIPS đã có
 # Kết quả nhỏ: ~/splatad_paper/lanecheck/eval/<model>/{metrics.json, nvs/nvs.json, log_*.txt}; kéo về bằng lanecheck.ps1 -Pull.

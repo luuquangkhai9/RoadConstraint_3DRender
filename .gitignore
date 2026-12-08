@@ -14,14 +14,12 @@ server_results/
 # mask đường nhỏ (~0,5 MB) mà train.sh / paper_run.py cần
 !road_geometry/assets/road_masks_084.npz
 
-# Slide và hình xuất ra (dựng lại được từ script trong road_geometry/presentation/, archive/slides_v0/)
+# Slide và hình xuất ra (dựng lại được từ script trong road_geometry/presentation/)
 *.pptx
 *.pdf
 road_geometry/presentation/figs*/
 road_geometry/presentation/export*/
 road_geometry/presentation/canva_results/
-road_geometry/archive/slides_v0/figs/
-road_geometry/archive/slides_v0/preview.png
 
 # Log, cache
 *.log

@@ -3,7 +3,7 @@
 #   powershell -ExecutionPolicy Bypass -File road_geometry\server\push_to_server.ps1              # tự gửi qua ssh, bạn chỉ gõ mật khẩu
 #   powershell -ExecutionPolicy Bypass -File road_geometry\server\push_to_server.ps1 -Clipboard   # dự phòng: chép lệnh vào clipboard để dán
 #
-#   mặc định gửi mã chính road_geometry\ (bản đã tạo r1, r5, r13). Bản Kaggle cũ (road_geometry\archive\splatad_tools_kaggle) thiếu rs_warp.py, không đẩy được.
+#   mặc định gửi mã chính road_geometry\ (splatad_tools\ + server\ + assets\: mã của r13 và ablation).
 #
 # Host SSH mặc định: bcse-kit (trong ~/.ssh/config). Host này có RequestTTY force + RemoteCommand nên scp/sftp không chạy;
 # script gửi gói tar.gz dạng base64 qua stdin của phiên ssh, phía server giải mã bằng base64 -d rồi giải nén.
@@ -21,16 +21,12 @@ $Tgz = Join-Path $Tmp "bundle.tgz"
 $Remote = Join-Path $Tmp "remote.sh"
 
 $Src = (Resolve-Path (Join-Path $Repo $Source)).Path
-$E2 = Join-Path $Src "splatad_tools\splatad_e2.py"
-if ((Select-String -Path $E2 -Pattern "^from rs_warp import" -Quiet) -and -not (Test-Path (Join-Path $Src "splatad_tools\rs_warp.py"))) {
-    throw "splatad_e2.py cần rs_warp.py nhưng file này không có: đẩy lên sẽ lỗi ngay khi train. Dùng -Source road_geometry (mã chính, mặc định)."
-}
 $Items = @("splatad_tools", "server") + @("assets" | Where-Object { Test-Path (Join-Path $Src $_) })
 
-# 1) Đóng gói (bỏ __pycache__, *.ps1 (chạy trên máy bạn) và build_notebooks.py: chỉ dùng để tạo notebook Kaggle)
+# 1) Đóng gói (bỏ __pycache__ và *.ps1: chạy trên máy bạn)
 Push-Location $Src
 try {
-    & tar.exe -czf $Tgz --exclude=__pycache__ --exclude=build_notebooks.py --exclude=*.ps1 $Items
+    & tar.exe -czf $Tgz --exclude=__pycache__ --exclude=*.ps1 $Items
     if ($LASTEXITCODE -ne 0) { throw "tar lỗi" }
 } finally { Pop-Location }
 $Bytes = [IO.File]::ReadAllBytes($Tgz)

@@ -1,4 +1,4 @@
-# Dịch làn theo frame, so cặp có bootstrap (docs/03 mục 5.10). Chạy ở thư mục dự án.
+# Dịch làn theo frame, so cặp có bootstrap (docs/03_rang_buoc_do_sau_hinh_hoc_mat_duong_splatad.md mục 7.5, Bảng 24). Chạy ở thư mục dự án.
 import pandas as pd,numpy as np
 B='server_results/'
 P={**{r:B+f'paper_084/diag/{r}' for r in('base','e2','e2nf','e3','r1','r2b')},'r5':B+'paper_084_r5/diag/r5'}

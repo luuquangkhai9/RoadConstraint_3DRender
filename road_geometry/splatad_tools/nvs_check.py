@@ -1,4 +1,4 @@
-"""Phép đo bổ sung KHÔNG cần train (vòng cuối, docs/03): chạy trên frame EVAL của model đã train.
+"""Phép đo bổ sung KHÔNG cần train (vòng cuối, docs/03_rang_buoc_do_sau_hinh_hoc_mat_duong_splatad.md): chạy trên frame EVAL của model đã train.
 
   A. Độ sâu render (ED) so với ĐIỂM LIDAR THẬT, không qua bản đồ độ cao (giả thuyết H7 của docs/02):
        - pandar64: lần quét EVAL cùng thời điểm (model không thấy khi train);

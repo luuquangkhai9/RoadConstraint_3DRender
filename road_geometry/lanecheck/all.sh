@@ -1,15 +1,15 @@
 #!/bin/bash
 # Gộp nhiều lệnh thành 1 (chạy trên server, nên trong tmux):
-#   bash all.sh train r9 r10 r11   train đủ các run. GPU còn trống >= 40 GB thì chạy SONG SONG (mỗi run 1 GPU),
+#   bash all.sh train r15 r16      train đủ các run. GPU còn trống >= 40 GB thì chạy SONG SONG (mỗi run 1 GPU),
 #                                  thiếu GPU thì các run còn lại xếp hàng chạy sau. Đã train xong thì bỏ qua.
-#   bash all.sh do r9 r10 r11      đo đủ: độ sâu (lc.sh all), tâm hạt (lc.sh c), trọng số rò (lc.sh l), ảnh (ev.sh)
-#   bash all.sh full r9 r10 r11    train rồi đo (chỉ đo run train thành công)
-# Không ghi tên run thì mặc định r9 r10 r11. Đổi ngưỡng GPU trống: MIN_FREE=30000 bash all.sh train ...
+#   bash all.sh do r15 r16         đo đủ: độ sâu (lc.sh all), tâm hạt (lc.sh c), ảnh (ev.sh)
+#   bash all.sh full r15 r16       train rồi đo (chỉ đo run train thành công)
+# Không ghi tên run thì mặc định r15 r16. Đổi ngưỡng GPU trống: MIN_FREE=30000 bash all.sh train ...
 # Log từng run: ~/splatad_paper/lanecheck/log_train_<run>.txt, log_do_<bước>.txt
 cd ~/splatad_paper/lanecheck || { echo ">>> LỖI: chưa có ~/splatad_paper/lanecheck"; exit 1; }
 MIN_FREE=${MIN_FREE:-40000}
 cmd=$1; shift
-runs=("$@"); [ ${#runs[@]} -eq 0 ] && runs=(r9 r10 r11)
+runs=("$@"); [ ${#runs[@]} -eq 0 ] && runs=(r15 r16)
 
 train_all() {
   local GPUS n k j r t=0
@@ -70,16 +70,15 @@ step() {   # step <tên log> <mô tả> <lệnh...>
 
 do_all() {
   [ $# -eq 0 ] && { echo ">>> Không có run nào để đo"; return 1; }
-  echo ">>> Đo ${*}: 4 bước, chạy lần lượt. Log: lanecheck/log_do_<bước>.txt"
-  step depth   "1/4 độ sâu khi dịch làn (lc.sh all)"    bash lc.sh all "$@"
-  step center  "2/4 tâm hạt trung bình (lc.sh c)"       bash lc.sh c "$@"
-  step leak    "3/4 trọng số rò theo loại hạt (lc.sh l)" bash lc.sh l "$@"
-  step image   "4/4 chất lượng ảnh PSNR/LPIPS/FID (ev.sh)" bash ev.sh "$@"
+  echo ">>> Đo ${*}: 3 bước, chạy lần lượt. Log: lanecheck/log_do_<bước>.txt"
+  step depth   "1/3 độ sâu khi dịch làn (lc.sh all)"    bash lc.sh all "$@"
+  step center  "2/3 tâm hạt trung bình (lc.sh c)"       bash lc.sh c "$@"
+  step image   "3/3 chất lượng ảnh PSNR/LPIPS/FID (ev.sh)" bash ev.sh "$@"
   echo; echo "=================== KẾT QUẢ ĐO (có đủ file chưa) ==================="
   local r f miss
   for r in "$@"; do
     miss=""
-    for f in "out/$r/summary.txt" "out/c_$r/summary.txt" "out/l_$r/summary.txt" "eval/$r/metrics.json" "eval/$r/nvs/nvs.json"; do
+    for f in "out/$r/summary.txt" "out/c_$r/summary.txt" "eval/$r/metrics.json" "eval/$r/nvs/nvs.json"; do
       [ -f "$f" ] || miss="$miss $f"
     done
     if [ -z "$miss" ]; then echo "  $r: ĐỦ"; else echo "  $r: THIẾU$miss"; fi
