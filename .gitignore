@@ -1,0 +1,32 @@
+# Kết quả train / dữ liệu lớn (giữ ở máy và server, không đưa lên git)
+*.zip
+e2_084_result/
+e3_084_10ktrain_result/
+server_results/
+
+# Checkpoint, point cloud, mảng số
+*.ckpt
+*.pt
+*.pth
+*.ply
+*.npz
+*.npy
+# mask đường nhỏ (~0,5 MB) mà train.sh / paper_run.py cần
+!code_r1/assets/road_masks_084.npz
+
+# Slide và hình xuất ra (dựng lại được từ script trong presentation/, slides/)
+*.pptx
+*.pdf
+presentation/figs*/
+presentation/export*/
+presentation/canva_results/
+slides/figs/
+slides/preview.png
+
+# Log, cache
+*.log
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+node_modules/
+.claude/
