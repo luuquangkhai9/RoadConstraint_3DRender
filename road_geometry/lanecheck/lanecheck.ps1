@@ -57,7 +57,6 @@ stty echo 2>/dev/null
     New-Item -ItemType Directory -Force $Stage | Out-Null
     Copy-Item (Join-Path $Repo "road_geometry\splatad_tools\*.py") $Stage
     Copy-Item (Join-Path $PSScriptRoot "lane_depth_check.py"), (Join-Path $PSScriptRoot "lane_center_check.py"), (Join-Path $PSScriptRoot "lane_viz.py"), (Join-Path $PSScriptRoot "gauss_strips.py"), (Join-Path $PSScriptRoot "diag.sh"),(Join-Path $PSScriptRoot "lc.sh"), (Join-Path $PSScriptRoot "train.sh"), (Join-Path $PSScriptRoot "ev.sh"), (Join-Path $PSScriptRoot "all.sh"),(Join-Path $PSScriptRoot "find_cfg.sh") $Stage
-    Copy-Item (Join-Path $Repo "server_results\paper_084\logs\r1\road_prior.npz") $Stage
     $Tgz = Join-Path $Tmp "bundle.tgz"
     Push-Location $Stage
     $WinTar = Join-Path $env:SystemRoot "System32/tar.exe"     # tar của Windows (không lấy nhầm tar của Git)

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Một lệnh duy nhất cho bước kiểm chứng dịch làn (chạy trên server, trong ~/splatad_paper/lanecheck):
 #   bash lc.sh test    chạy thử r1, 2 frame (vài phút)
-#   bash lc.sh r13     đo đủ r13           (cũng được: base, r1, r15, r16 nếu có checkpoint)
+#   bash lc.sh r13     đo đủ r13           (cũng được: base, r1 nếu có checkpoint)
 #   bash lc.sh all     đo base, r1, r13
 #   (từ 12/2026 mọi phép đo tính D* theo viewmat gsplat đã render; số liệu trước đó theo c2w dataset, lệch <= 0,4 điểm Bad15)
 #   bash lc.sh vm      như all, ghi rõ D* theo viewmat (mặc định r1 r13) -> out/vm_<model>
@@ -9,10 +9,10 @@
 #   bash lc.sh front   camera TRƯỚC, đo 2 lần: D* theo c2w (out/f_<model>) và theo viewmat (out/vmf_<model>), mặc định r1 r13
 #   bash lc.sh ctest   phép đo tâm hạt trung bình trên tia (lane_center_check.py), chạy thử r1, 2 frame
 #   bash lc.sh c       phép đo tâm hạt, đủ base, r1, r13
-#   bash lc.sh viz     ẢNH so sánh base r1 r13 ở 10 góc nhìn chọn sẵn (lane_viz.py) -> viz/*.jpg (vd. bash lc.sh viz r13 r16)
+#   bash lc.sh viz     ẢNH so sánh base r1 r13 ở 10 góc nhìn chọn sẵn (lane_viz.py) -> viz/*.jpg (vd. bash lc.sh viz r13)
 #   bash lc.sh fig     BỘ ẢNH BÁO CÁO base r1 r13: 54 góc nhìn (3 camera x nhiều frame x dịch -3..+3 m), ảnh lẻ,
 #                      dải ảnh theo mức dịch, thanh màu -> figs/ ; kéo về bằng lanecheck.ps1 -PullFigs
-#   (all / c nhận thêm tên model, vd. bash lc.sh c r15 r16; mặc định base r1 r13)
+#   (all / c nhận thêm tên model, vd. bash lc.sh c r13; mặc định base r1 r13)
 #   bash lc.sh show    in lại các bảng kết quả đã có
 # Tự đặt môi trường CUDA như paper_run.py, tự chọn GPU trống nhất (hoặc theo CUDA_VISIBLE_DEVICES đã đặt sẵn).
 cd ~/splatad_paper/lanecheck || { echo ">>> LỖI: chưa có ~/splatad_paper/lanecheck"; exit 1; }
@@ -33,9 +33,16 @@ pick_gpu() {
   echo ">>> GPU $CUDA_VISIBLE_DEVICES (còn trống $free, compute $TORCH_CUDA_ARCH_LIST)"
 }
 
+need_prior() {   # ô đường + bản đồ độ cao của r13 do paper_run.py ghi (không gửi từ máy)
+  [ -f road_prior.npz ] && return 0
+  echo ">>> LỖI: thiếu road_prior.npz. Chép từ run r13 đã train:"
+  echo "    cp ~/splatad_paper/work/paper_084_r13/logs/r13/road_prior.npz ~/splatad_paper/lanecheck/"; exit 1
+}
+
 SCRIPT=lane_depth_check.py
 run_one() {   # run_one <model> <thư mục ra> [tham số thêm]   (script đo: biến SCRIPT)
   local model=$1 out=$2; shift 2
+  need_prior
   local cfg; cfg=$(bash find_cfg.sh "$model")
   if [ -z "$cfg" ]; then echo ">>> LỖI: không thấy checkpoint của $model trên server"; return 1; fi
   echo ">>> BẮT ĐẦU $model -> out/$out  ($(date +%H:%M))   log đầy đủ: log_$out.txt"
@@ -56,7 +63,7 @@ run_one() {   # run_one <model> <thư mục ra> [tham số thêm]   (script đo:
 
 viz_run() {   # viz_run <thư mục ra> "<các model>" [tham số thêm cho lane_viz.py]
   local out=$1 models=$2; shift 2
-  pick_gpu; local ARGS=() m cfg
+  need_prior; pick_gpu; local ARGS=() m cfg
   for m in $models; do
     cfg=$(bash find_cfg.sh "$m"); [ -z "$cfg" ] && { echo ">>> LỖI: không thấy checkpoint của $m"; exit 1; }
     ARGS+=(--model "$m=$cfg"); done

@@ -4,9 +4,9 @@
 #   powershell -ExecutionPolicy Bypass -File road_geometry\server\pull_from_server.ps1                 # mọi kết quả + log + cấu hình (không checkpoint)
 #   powershell -ExecutionPolicy Bypass -File road_geometry\server\pull_from_server.ps1 -ClipsOnly      # chỉ clips/
 #   powershell -ExecutionPolicy Bypass -File road_geometry\server\pull_from_server.ps1 -Checkpoints    # checkpoint cuối, đã bỏ trạng thái optimizer
-#   ... -Checkpoints -Runs "base r16"                                                      # chỉ một số model
+#   ... -Checkpoints -Runs "base r13"                                                      # chỉ một số model
 #   powershell -ExecutionPolicy Bypass -File road_geometry\server\pull_from_server.ps1 -ClipsRaw -Runs base   # ảnh render từng frame (clips_raw/) của 1 model
-#   ... -ClipsRaw -Runs "r16" -Cameras "front_camera back_camera" -NoDepth                # chỉ vài camera, bỏ depth .npy
+#   ... -ClipsRaw -Runs "r13" -Cameras "front_camera back_camera" -NoDepth                # chỉ vài camera, bỏ depth .npy
 #   powershell -ExecutionPolicy Bypass -File road_geometry\server\pull_from_server.ps1 -NoVideo        # bỏ file .mp4
 #   powershell -ExecutionPolicy Bypass -File road_geometry\server\pull_from_server.ps1 -Work paper_084_r13_quick
 #   ... -Work paper_084                                                                     # kết quả cũ (e2/e3, vòng cuối r1-r4)
@@ -21,7 +21,7 @@ param(
     [switch]$ClipsOnly,
     [switch]$Checkpoints,
     [switch]$ClipsRaw,           # ảnh render gốc từng frame của clip (clips_raw/)
-    [string]$Runs = "base r1 r15 r16",   # với -Checkpoints / -ClipsRaw, vd -Runs "base r16"
+    [string]$Runs = "base r1 r13",       # với -Checkpoints / -ClipsRaw, vd -Runs "base r13"
     [string]$Cameras = "",       # với -ClipsRaw: chỉ một số camera, vd -Cameras "front_camera back_camera"
     [switch]$NoDepth,            # với -ClipsRaw: bỏ depth/*.npy
     [switch]$BuildOnly,          # kiểm tra: chỉ tạo file lệnh

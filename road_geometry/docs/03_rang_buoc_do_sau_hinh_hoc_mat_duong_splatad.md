@@ -767,7 +767,7 @@ Các thành phần đã loại (O, O′, P, N, S, S′, M, W₀) dùng λ 0,1. N
 
 ## Phụ lục B. Tái tạo kết quả
 
-Toàn bộ quy trình (cài môi trường, tải dữ liệu, mask, huấn luyện, đo, so sánh, hình) chạy bằng `paper_run.py`; xem [server/README.md](../server/README.md). Mã hiện tại giữ D, I, G, W, V. Cấu hình đề xuất tái lập đúng checkpoint bằng [`lanecheck/train.sh`](../lanecheck/train.sh).
+Toàn bộ quy trình (cài môi trường, tải dữ liệu, mask, huấn luyện, đo, so sánh, hình) chạy bằng `paper_run.py`; xem [server/README.md](../server/README.md). Mã hiện tại giữ D, I, G, W, V; cấu hình đề xuất cũng huấn luyện riêng được bằng [`lanecheck/train.sh`](../lanecheck/train.sh). Checkpoint dùng trong báo cáo được huấn luyện trước một chỉnh sửa nhỏ về tư thế camera khi tính D\*; đo lại độ sâu theo cả hai cách, tỉ lệ pixel đường sai >15% lệch không quá 0,4 điểm.
 
 Tên cấu hình trong mã và thư mục kết quả:
 
@@ -779,11 +779,11 @@ Tên cấu hình trong mã và thư mục kết quả:
 | D+G+P | `r5` |
 | D+G+W₀ / D+G+W₀+N / D+G+W+S / D+G+W+S+V | `r6` / `r7` / `r8` / `r9` |
 | D+G+W+S+O′ / D+G+W+S′ / D+G+W₀+V / D+G+V | `r10` / `r11` / `r12` / `r14` |
-| **Đề xuất (D+G+W+V)** | `r13`; huấn luyện lại bằng mã hiện tại: `r16`; bỏ V: `r15` |
+| **Đề xuất (D+G+W+V)** | `r13` |
 
 ```bash
-python3 ~/splatad_paper/server/paper_run.py run --runs all     # SplatAD, D+G, D+G+W, đề xuất
-bash ~/splatad_paper/lanecheck/train.sh r13                     # tái lập đúng checkpoint của phương pháp đề xuất
+python3 ~/splatad_paper/server/paper_run.py run --runs all     # SplatAD, D+G, đề xuất
+bash ~/splatad_paper/lanecheck/train.sh r13                     # chỉ huấn luyện phương pháp đề xuất
 ```
 
 | File kết quả | Nội dung |

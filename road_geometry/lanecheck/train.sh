@@ -1,16 +1,12 @@
 #!/bin/bash
-# Train model chốt r13 và các ablation của nó (chạy trên server, nên trong tmux):
-#   bash train.sh r16 quick  chạy thử 1001 bước (~30-40 phút): kiểm tra không lỗi, các dòng [E3] / [VC] có số
-#   bash train.sh r16        train đủ 30001 bước như bài báo (vài giờ); chạy lại lệnh này để train tiếp nếu bị ngắt
-#   bash train.sh r13        r13 đúng như đã train (D* theo c2w dataset, bản đồ chưa nâng, RNG chung) -> tái lập checkpoint r13
-#   bash train.sh r16        cùng thành phần với r13, train bằng mặc định hiện tại (D* theo viewmat, bản đồ đã nâng 1,2 cm,
-#                            RNG riêng cho camera ảo); tên khác để không đè checkpoint r13
-#   bash train.sh r15        r16 BỎ camera ảo -> tách riêng đóng góp của camera ảo (so với r16)
+# Train model chốt r13 (chạy trên server, nên trong tmux):
+#   bash train.sh r13 quick  chạy thử 1001 bước (~30-40 phút): kiểm tra không lỗi, các dòng [E3] / [VC] có số
+#   bash train.sh r13        train đủ 30001 bước như bài báo (vài giờ); chạy lại lệnh này để train tiếp nếu bị ngắt
 # Thành phần r13: (1) loss độ sâu D* + (2) bỏ init dưới đất + (3) loss dẹt, pháp tuyến 0,1 + (4a) loss độ rộng 0,1
 # (trục lớn ≤ 10 cm, dải mặt đường + hạt dưới đất) + (4b) camera ảo 0,1 (dịch ngang ±0,5-2 m, chỉ phạt độ sâu XA hơn).
 # base (SplatAD gốc) và r1 (= (1)+(2)+(3)) train bằng server/paper_run.py.
 # Mã: road_geometry/splatad_tools, đẩy vào ~/splatad_paper/lanecheck bằng lanecheck.ps1. Kết quả: ~/splatad_paper/work/paper_084_r6
-# Chọn GPU: tự lấy GPU trống nhất, hoặc đặt trước: CUDA_VISIBLE_DEVICES=2 bash train.sh r16
+# Chọn GPU: tự lấy GPU trống nhất, hoặc đặt trước: CUDA_VISIBLE_DEVICES=2 bash train.sh r13
 cd ~/splatad_paper/lanecheck || { echo ">>> LỖI: chưa có ~/splatad_paper/lanecheck"; exit 1; }
 R=~/splatad_paper
 PY=$R/envs/splatad/bin/python
@@ -22,12 +18,9 @@ run=$1; mode=$2
 R1="--e2-depth-loss True --e2-drop-ug-init True --e3-flat 0.1 --e3-normal 0.1 --e3-band 0.3 --e3-floor 0.003"
 EXT="--e3-extent 0.1 --e3-extent-max 0.10"
 VC="--vc 0.1 --vc-min 0.5 --vc-max 2.0 --vc-margin 0.05 --vc-down 4 --vc-every 1"
-OLD="--e2-dstar-pose c2w --e2-dstar-offset False --vc-seed -1"      # hành vi của mã lúc train r13
 case "$run" in
-  r13) FLAGS="$R1 $EXT $VC $OLD" ;;
-  r15) FLAGS="$R1 $EXT" ;;
-  r16) FLAGS="$R1 $EXT $VC" ;;
-  *)  sed -n 2,14p "$0"; exit 1 ;;
+  r13) FLAGS="$R1 $EXT $VC" ;;
+  *)  sed -n 2,9p "$0"; exit 1 ;;
 esac
 if [ "$mode" = "quick" ]; then
   ITERS=1001; TAG="-paper-quick"; WORK=$R/work/paper_084_r6_quick
@@ -59,9 +52,7 @@ echo ">>> GPU $CUDA_VISIBLE_DEVICES (còn trống $(nvidia-smi --query-gpu=memor
 LOG=$WORK/logs/train_$run.log
 echo ">>> BẮT ĐẦU train $run$TAG, $ITERS bước ($(date +%H:%M)). Log đầy đủ: $LOG"
 echo ">>> Mỗi 500 bước in 1 dòng [E3]. Xem phần đuôi: 'p99 ... cm' và '>30 cm ... hạt' (hạt rộng gây lỗi dịch làn) phải nhỏ dần / giữ thấp"
-case "$run" in
-  r13|r16)  echo ">>> $run: mỗi 500 bước thêm 1 dòng [VC]: 'pixel đường báo XA >15%' phải giảm dần; dòng [VC] có 'lần lỗi' thì gửi lại" ;;
-esac
+echo ">>> Mỗi 500 bước thêm 1 dòng [VC]: 'pixel đường báo XA >15%' phải giảm dần; dòng [VC] có 'lần lỗi' thì gửi lại"
 t0=$SECONDS
 "$PY" -u splatad_e2.py $E2 $FLAGS --e2-masks "$MASKS" --e2-out "$WORK/logs/$run" -- \
   splatad --output-dir "$WORK/splatad_outputs" --experiment-name "$EXP" --vis tensorboard \

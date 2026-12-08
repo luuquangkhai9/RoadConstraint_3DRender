@@ -3,15 +3,15 @@
 Hai bước:
 
 1) render  (Python của môi trường neurad-studio, cần GPU; mỗi model 1 tiến trình, chạy song song được):
-    python e3_visuals.py render --load-config <config.yml> --label r16 --out /tmp/vis_raw/r16 \\
-        --prior <logs/r16/road_prior.npz> --masks /tmp/road_masks_084.npz --camera front_camera --common
+    python e3_visuals.py render --load-config <config.yml> --label r13 --out /tmp/vis_raw/r13 \\
+        --prior <logs/r13/road_prior.npz> --masks /tmp/road_masks_084.npz --camera front_camera --common
    Ghi: ảnh render (đúng vị trí + dịch làn), độ sâu, thống kê Gaussian mặt đường. `--common` (chỉ cần 1 model) ghi
    thêm phần chung: ảnh thật, mask đường, D* (bản đồ lidar EVAL: độc lập; và bản đồ lidar TRAIN: đúng thứ loss dùng),
    lidar thật chiếu vào ảnh + nhãn "thuộc mặt đường", mẫu lidar để vẽ từ trên xuống.
 
 2) compose (Python bất kỳ có numpy/matplotlib/Pillow/imageio-ffmpeg, không cần GPU):
-    python e3_visuals.py compose --raw /tmp/vis_raw --models base r1 r16 --prior <road_prior.npz> \\
-        --e3log r16=<logs/r16/e2_log.jsonl> --out <thư mục>/visuals
+    python e3_visuals.py compose --raw /tmp/vis_raw --models base r1 r13 --prior <road_prior.npz> \\
+        --e3log r13=<logs/r13/e2_log.jsonl> --out <thư mục>/visuals
    Ra:
     02_lidar_road/   lidar chiếu lên ảnh: điểm thuộc mặt đường / không; nhìn từ trên xuống: lidar đường
     03_road_surface/ bản đồ độ cao, ô đường + vùng lidar phủ, độ nghiêng, sai lệch nếu coi là 1 mặt phẳng;
@@ -24,7 +24,7 @@ Hai bước:
     summary.md       bảng số liệu
 
 3) clips (như compose): mỗi (model, camera) 1 video 2x2, cần render với --split all --shifts 0 cho đủ camera:
-    python e3_visuals.py clips --raw /tmp/clips_raw --models base r16 --out <thư mục clip>
+    python e3_visuals.py clips --raw /tmp/clips_raw --models base r13 --out <thư mục clip>
    Ô: ảnh thật | ảnh thật + mask đường SegFormer / render RGB + PSNR vùng đường | độ sâu render + sai số độ sâu vùng
    đường (D* từ lidar eval; đỏ = pixel sai >15%). Ra <scene>_<model>_<camera>.mp4, per_frame_metrics.csv,
    clips_summary.csv, README.md.
@@ -343,7 +343,7 @@ def cmd_compose(a):
     info = json.loads(str(Z["info"])) if Z is not None else {}
     S = ["# E3: hình minh hoạ", "", f"Model: {', '.join(models)}. Camera: {', '.join(cams)}.", ""]
     F14, F18 = font(14), font(18)
-    pal = {"base": "#7f7f7f", "r1": "#1f77b4", "r15": "#ff7f0e", "r13": "#d62728", "r16": "#d62728"}
+    pal = {"base": "#7f7f7f", "r1": "#1f77b4", "r13": "#d62728"}
 
     def col(m):
         return pal.get(m, "#2ca02c")
@@ -717,8 +717,7 @@ def cmd_compose(a):
 
 # ---------------------------------------------------------------------------
 # 3) clips: mỗi (model, camera) 1 video 2x2 + số liệu từng frame
-NAMES = {"base": "Baseline (SplatAD)", "r1": "Depth + flat/normal loss (r1)", "r15": "r13 without virtual camera (r15)",
-         "r13": "Proposed (r13)", "r16": "Proposed (r13 config, current code)"}
+NAMES = {"base": "Baseline (SplatAD)", "r1": "Depth + flat/normal loss (r1)", "r13": "Proposed (r13)"}
 SEG_COLOR = np.array([40, 120, 255], np.float32)      # màu phủ mask đường
 BAD_COLOR = np.array([255, 30, 30], np.float32)       # pixel đường sai >15%
 

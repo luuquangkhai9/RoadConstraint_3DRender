@@ -4,7 +4,7 @@ Với mỗi run: lấy checkpoint MỚI NHẤT, chỉ giữ {"step", "pipeline"}
 scaler -> nhỏ khoảng 3 lần. Đủ để render, đo, làm clip (eval_setup / render_eval.py / e3_visuals.py chỉ đọc "pipeline" và
 "step"); KHÔNG đủ để train tiếp (optimizer bắt đầu lại từ đầu).
 
-    ~/splatad_paper/envs/splatad/bin/python backup_ckpt.py --work ~/splatad_paper/work/paper_084_r13 --runs base r16
+    ~/splatad_paper/envs/splatad/bin/python backup_ckpt.py --work ~/splatad_paper/work/paper_084_r13 --runs base r13
 Ra: <work>/ckpt_backup/<run>/{step-XXXXXXXXX.ckpt, config.yml, dataparser_transforms.json}, manifest.json.
 Đã có bản sao đúng bước đó thì bỏ qua.
 """
@@ -31,7 +31,7 @@ def latest(work, run):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--work", required=True, type=Path)
-    ap.add_argument("--runs", nargs="+", default=["base", "r1", "r15", "r16"])
+    ap.add_argument("--runs", nargs="+", default=["base", "r1", "r13"])
     ap.add_argument("--out", type=Path, default=None)
     a = ap.parse_args()
     out = a.out or a.work / "ckpt_backup"

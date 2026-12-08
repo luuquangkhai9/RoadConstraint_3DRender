@@ -12,12 +12,11 @@ Train mọi run trên server theo cùng một điều kiện, để so sánh cô
 | Run | Nội dung |
 |---|---|
 | `base` | SplatAD gốc train lại (qua `splatad_e2.py`, mọi thay đổi tắt) |
-| `r16` | **Phương pháp đề xuất**: cùng thành phần với `r13` (loss độ sâu D\*, bỏ init dưới đất, loss dẹt + pháp tuyến, loss độ rộng Gaussian, camera ảo một phía), train bằng mặc định hiện tại của mã |
-| `r15` | Ablation: `r16` bỏ camera ảo |
-| `r1` | Ablation: `r16` bỏ loss độ rộng và camera ảo |
-| `<run>_s<seed>` | Run bất kỳ với seed khác (gốc: 42), vd. `base_s43`, `r16_s43` |
+| `r13` | **Phương pháp đề xuất**: loss độ sâu D\*, bỏ init dưới đất, loss dẹt + pháp tuyến, loss độ rộng Gaussian, camera ảo một phía |
+| `r1` | Ablation: `r13` bỏ loss độ rộng và camera ảo |
+| `<run>_s<seed>` | Run bất kỳ với seed khác (gốc: 42), vd. `base_s43`, `r13_s43` |
 
-Mặc định `run` train `base` + `r16`; `--runs all` = `base r1 r15 r16`. Checkpoint `r13` gốc được train bằng [`lanecheck/train.sh`](../lanecheck/train.sh); `bash train.sh r13` tái lập đúng hành vi mã lúc đó (`--e2-dstar-pose c2w --e2-dstar-offset False --vc-seed -1`). Các biến thể cũ (`e2`, `e3`, `e3_nd`, `e2nf`, `r2`–`r5`: điểm giả, neo mềm, miễn phạt độ đục, MCMC dài hơn) đã gỡ khỏi mã; kết quả của chúng vẫn ở `server_results/paper_084*/` và docs/03.
+Mặc định `run` train `base` + `r13`; `--runs all` = `base r1 r13`. `r13` cũng train được riêng bằng [`lanecheck/train.sh`](../lanecheck/train.sh). Các biến thể cũ (`e2`, `e3`, `e3_nd`, `e2nf`, `r2`–`r5`: điểm giả, neo mềm, miễn phạt độ đục, MCMC dài hơn) đã gỡ khỏi mã; kết quả của chúng vẫn ở `server_results/paper_084*/` và docs/03.
 
 Kết quả ghi vào `~/splatad_paper/work/paper_084_r13/`, không đè các thư mục `paper_084*` cũ. Mask đường dùng lại đúng file đã dùng cho `r1`, `r13` (`assets/road_masks_084.npz`, kiểm tra sha256).
 
@@ -67,9 +66,9 @@ Lần đầu mất khoảng 30–45 phút. Chạy lại an toàn: bước nào x
 python3 ~/splatad_paper/server/paper_run.py run --quick
 ```
 
-Lần này chạy `base` + `r16` với 1001 bước. Độ phân giải đầy đủ từ bước 200, nên lộ sớm lỗi hết VRAM do độ phân giải. 1001 bước **không** đủ để chạm trần 5 triệu Gaussian, nên VRAM cao nhất phải xem ở lần chạy thật. Kết quả nằm ở `~/splatad_paper/work/paper_084_r13_quick/`. Cần xem:
+Lần này chạy `base` + `r13` với 1001 bước. Độ phân giải đầy đủ từ bước 200, nên lộ sớm lỗi hết VRAM do độ phân giải. 1001 bước **không** đủ để chạm trần 5 triệu Gaussian, nên VRAM cao nhất phải xem ở lần chạy thật. Kết quả nằm ở `~/splatad_paper/work/paper_084_r13_quick/`. Cần xem:
 - `logs/paper_run.log` không có `LỖI`;
-- `logs/train_r16.log` không có `out of memory`;
+- `logs/train_r13.log` không có `out of memory`;
 - tốc độ train (giây/bước) ở cuối `logs/train_*.log`.
 
 **4. Chạy thật:**
@@ -82,13 +81,13 @@ python3 ~/splatad_paper/server/paper_run.py run
 - Xem tiến độ: `python3 ~/splatad_paper/server/paper_run.py status`.
 - Bị ngắt (rớt mạng, server khởi động lại, Ctrl+C): chạy lại đúng lệnh trên. Run đã xong được bỏ qua, run dở train tiếp từ checkpoint mới nhất (lưu mỗi 2000 bước).
 
-**4b. Đủ ablation** (sau khi `base` + `r16` xong; không cần cài lại môi trường):
+**4b. Đủ ablation** (sau khi `base` + `r13` xong; không cần cài lại môi trường):
 
 ```bash
 python3 ~/splatad_paper/server/paper_run.py run --runs all
 ```
 
-Run đã xong được bỏ qua, nên lệnh này chỉ train thêm `r1`, `r15` rồi đo lại bảng cho cả 4 run. Trong `logs/train_r16.log` phải có dòng `[E3] bước ...` kèm `trục lớn (dải + dưới đất, N hạt)` và dòng `[VC] bước ...: N camera ảo`; `train_r15.log` có `[E3]` nhưng không có `[VC]`.
+Run đã xong được bỏ qua, nên lệnh này chỉ train thêm `r1` rồi đo lại bảng cho cả 3 run. Trong `logs/train_r13.log` phải có dòng `[E3] bước ...` kèm `trục lớn (dải + dưới đất, N hạt)` và dòng `[VC] bước ...: N camera ảo`.
 
 **5. Kéo kết quả về** (máy bạn):
 
@@ -104,10 +103,10 @@ Thêm `-NoVideo` nếu chỉ cần bảng và hình, `-ClipsOnly` để chỉ l�
 |---|---|---|
 | `--gpus 1 2` | 1 2 | GPU nào rảnh thì chọn GPU đó. Script cảnh báo nếu GPU đang có tiến trình khác dùng trên 2 GB |
 | `--per-gpu 2` | 1 | 2 run cùng lúc trên 1 GPU 48 GB (nhanh hơn tổng thể nếu VRAM đủ; xem VRAM ở lần chạy thử) |
-| `--runs all` | base r16 | Chỉ **train** một số run (nhận cả nhóm `all` và `<run>_s<seed>`). Phần đo và bảng luôn gồm mọi run đã train xong |
+| `--runs all` | base r13 | Chỉ **train** một số run (nhận cả nhóm `all` và `<run>_s<seed>`). Phần đo và bảng luôn gồm mọi run đã train xong |
 | `--cap 4000000` | 5000000 | Hết VRAM thì giảm, và ghi rõ khi báo cáo (lệch điều kiện bài báo) |
 | `--steps probe eval lidar nvs compare flat visuals clips` | mọi bước | Chạy lại riêng phần đo, hình hoặc clip. Chỉ làm clip: `--steps clips`; chỉ đo độ phẳng: `--steps flat` |
-| `--clip-models base r1 r16` | base r16 | Model làm clip |
+| `--clip-models base r1 r13` | base r13 | Model làm clip |
 | `--no-eval` | | Bỏ render eval PSNR/SSIM/LPIPS/FID (khoảng 18 phút/model) và eval lidar |
 | `--dry-run` | | Chỉ in lệnh |
 
@@ -118,8 +117,8 @@ Thêm `-NoVideo` nếu chỉ cần bảng và hình, `-ClipsOnly` để chỉ l�
 | `compare/compare.md` | Bảng so sánh các run (mặt đường theo khoảng cách, PSNR/SSIM/LPIPS/FID) + kết luận theo tiêu chí thành công |
 | `compare/flatness.md` | Mặt đường có **kín, phẳng** khi dịch làn 0–3 m không (`road_flatness.py`): tỉ lệ thủng, độ cao bề mặt render lệch mặt đất thật, lồi lõm giữa pixel kề nhau, lệch pháp tuyến. Ảnh: `diag/<model>/flat/preview_<camera>.png` |
 | `compare/nvs_check.md` | Phép đo bổ sung (`nvs_check.py`): độ sâu so với điểm lidar eval thật và PandarGT, PSNR/LPIPS/SSIM theo vùng, trọng số sau mặt đường, PSNR mặt đường khi dịch làn so với ảnh thật warp, chỉ số lidar do model render |
-| `visuals/` | Hình 02–07 (`e3_visuals.py`) + `summary.md`, video gốc \| r1 \| r16 (dịch làn 0/1/2 m) |
-| `clips/` | 12 clip = 2 model (base, r16) × 6 camera, mọi frame. Mỗi clip 2×2: ảnh thật \| ảnh thật + mask đường / render + PSNR vùng đường \| độ sâu render + sai số độ sâu vùng đường (đỏ = pixel sai >15%). `README.md` (bảng trung bình trên frame eval), `per_frame_metrics.csv` |
+| `visuals/` | Hình 02–07 (`e3_visuals.py`) + `summary.md`, video gốc \| r1 \| r13 (dịch làn 0/1/2 m) |
+| `clips/` | 12 clip = 2 model (base, r13) × 6 camera, mọi frame. Mỗi clip 2×2: ảnh thật \| ảnh thật + mask đường / render + PSNR vùng đường \| độ sâu render + sai số độ sâu vùng đường (đỏ = pixel sai >15%). `README.md` (bảng trung bình trên frame eval), `per_frame_metrics.csv` |
 | `diag/<run>/` | `ground_report.py` (`summary.csv`, `verdict.md`, video 6 ô) + `metrics.json` |
 | `01_segment_map/` | Ảnh gốc \| segment map \| mask đường |
 | `logs/` | `paper_run.log`, log từng bước, `e2_log.jsonl` (loss theo bước), `road_prior.npz` của từng run |
@@ -149,5 +148,5 @@ Xong khi dòng cuối là `ĐỦ: N/N file khớp sha256`. Hiện `CHƯA ĐỦ`,
 - Checkpoint gọn **đủ để render, đo, làm clip**, không đủ để train tiếp.
 - Mã nguồn chỉ là bản sao của thư mục dự án trên máy bạn; hãy sao lưu chính thư mục dự án.
 
-Kéo một phần, không đối chiếu: `pull_from_server.ps1` (kết quả, không checkpoint), `-ClipsOnly`, `-Checkpoints -Runs "base r16"`, `-NoVideo`, `-ClipsRaw -Runs base`. Danh sách `-Runs` phải tự kê. `clips_raw/<model>/<camera>/`: `rgb_s0/NNN.png` (render RGB, nửa độ phân giải), `depth/NNN.npy` (độ sâu float16, m), `frames.json`; riêng `base` có thêm `gt/NNN.png` và `common/NNN.npz` (D\*, mask đường, điểm lidar chiếu).
+Kéo một phần, không đối chiếu: `pull_from_server.ps1` (kết quả, không checkpoint), `-ClipsOnly`, `-Checkpoints -Runs "base r13"`, `-NoVideo`, `-ClipsRaw -Runs base`. Danh sách `-Runs` phải tự kê. `clips_raw/<model>/<camera>/`: `rgb_s0/NNN.png` (render RGB, nửa độ phân giải), `depth/NNN.npy` (độ sâu float16, m), `frames.json`; riêng `base` có thêm `gt/NNN.png` và `common/NNN.npz` (D\*, mask đường, điểm lidar chiếu).
 

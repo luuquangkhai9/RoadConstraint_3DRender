@@ -4,19 +4,16 @@
 Điều kiện train như bài báo SplatAD: 30001 bước, MCMC tối đa 5 triệu Gaussian, 6 camera, lịch độ phân giải + learning rate
 mặc định của code gốc. Mỗi run 1 GPU, xếp hàng trên các GPU được chọn (thành phần: xem splatad_e2.py):
     base   SplatAD gốc train lại (qua splatad_e2.py, mọi thay đổi tắt)
-    r16    phương pháp đề xuất: cùng thành phần với r13 (loss độ sâu D*, bỏ init dưới đất, loss dẹt + pháp tuyến,
-           loss độ rộng, camera ảo), train bằng mặc định hiện tại của mã
-    r15    ablation: r16 bỏ camera ảo
-    r1     ablation: r16 bỏ loss độ rộng và camera ảo
-    <run>_s<seed>   run bất kỳ với seed khác, vd. base_s43, r16_s43 (gốc: seed 42)
-Checkpoint r13 gốc train bằng lanecheck/train.sh (bash train.sh r13 tái lập đúng hành vi mã lúc đó).
+    r13    phương pháp đề xuất: loss độ sâu D*, bỏ init dưới đất, loss dẹt + pháp tuyến, loss độ rộng, camera ảo
+    r1     ablation: r13 bỏ loss độ rộng và camera ảo
+    <run>_s<seed>   run bất kỳ với seed khác, vd. base_s43, r13_s43 (gốc: seed 42)
 Rồi đo mặt đường (bản đồ lidar EVAL, frame eval), PSNR/SSIM/LPIPS/FID, bảng so sánh, độ kín/phẳng khi dịch làn
 (compare/flatness.md), phép đo bổ sung (compare/nvs_check.md, xem nvs_check.py), hình + video.
 
 Chạy (trong tmux, bằng python3 hệ thống: script này chỉ dùng thư viện chuẩn):
     python3 ~/splatad_paper/server/paper_run.py run --quick     # chạy thử ~30-40 phút: 1001 bước, kiểm tra VRAM 5 triệu Gaussian
-    python3 ~/splatad_paper/server/paper_run.py run             # base + r16; chạy lại lệnh này để tiếp tục nếu bị ngắt
-    python3 ~/splatad_paper/server/paper_run.py run --runs all  # base + r1 + r15 + r16 (đủ ablation)
+    python3 ~/splatad_paper/server/paper_run.py run             # base + r13; chạy lại lệnh này để tiếp tục nếu bị ngắt
+    python3 ~/splatad_paper/server/paper_run.py run --runs all  # base + r1 + r13 (đủ ablation)
     python3 ~/splatad_paper/server/paper_run.py status          # tiến độ train
 Mọi bước đã xong thì bỏ qua (checkpoint lưu mỗi 2000 bước; train tiếp từ checkpoint mới nhất).
 """
@@ -52,12 +49,11 @@ _VC = "--vc 0.1 --vc-min 0.5 --vc-max 2.0 --vc-margin 0.05 --vc-down 4 --vc-ever
 RUNS = {
     "base": "--e2-depth-loss False --e2-drop-ug-init False",
     "r1":   _R1,
-    "r15":  f"{_R1} {_EXT}",
-    "r16":  f"{_R1} {_EXT} {_VC}",
+    "r13":  f"{_R1} {_EXT} {_VC}",
 }
 EXTRA = {}      # cờ train riêng của từng run (nếu có)
-GROUPS = {"all": ["base", "r1", "r15", "r16"]}
-MAIN = "r16"    # model đề xuất: nguồn road_prior.npz để đo, hình + video
+GROUPS = {"all": ["base", "r1", "r13"]}
+MAIN = "r13"    # model đề xuất: nguồn road_prior.npz để đo, hình + video
 
 
 def split_seed(run):
@@ -408,7 +404,7 @@ def step_visuals(cfg, models):
     if "base" in vis:      # mask đường căn theo ảnh đã cắt đáy (back_camera)
         sh(f"{TENV}/bin/python {TOOLS}/e3_visuals.py remask --raw {vraw}/base --masks {cfg.masks}",
            cfg.logs / "vis_remask.log", cfg=cfg)
-    logs = " ".join(f"--e3log {r}={cfg.logs}/{r}/e2_log.jsonl" for r in ("r1", "r15", MAIN)
+    logs = " ".join(f"--e3log {r}={cfg.logs}/{r}/e2_log.jsonl" for r in ("r1", MAIN)
                     if (cfg.logs / r / "e2_log.jsonl").exists())
     rc = sh(f"{TENV}/bin/python {TOOLS}/e3_visuals.py compose --raw {vraw} --models {' '.join(vis)} --prior {prior} "
             f"{logs} --out {cfg.work}/visuals", cfg.logs / "compose.log", cfg=cfg)

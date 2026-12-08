@@ -1,15 +1,15 @@
 #!/bin/bash
 # Gộp nhiều lệnh thành 1 (chạy trên server, nên trong tmux):
-#   bash all.sh train r15 r16      train đủ các run. GPU còn trống >= 40 GB thì chạy SONG SONG (mỗi run 1 GPU),
+#   bash all.sh train r13          train đủ các run. GPU còn trống >= 40 GB thì chạy SONG SONG (mỗi run 1 GPU),
 #                                  thiếu GPU thì các run còn lại xếp hàng chạy sau. Đã train xong thì bỏ qua.
-#   bash all.sh do r15 r16         đo đủ: độ sâu (lc.sh all), tâm hạt (lc.sh c), ảnh (ev.sh)
-#   bash all.sh full r15 r16       train rồi đo (chỉ đo run train thành công)
-# Không ghi tên run thì mặc định r15 r16. Đổi ngưỡng GPU trống: MIN_FREE=30000 bash all.sh train ...
+#   bash all.sh do r13             đo đủ: độ sâu (lc.sh all), tâm hạt (lc.sh c), ảnh (ev.sh)
+#   bash all.sh full r13           train rồi đo (chỉ đo run train thành công)
+# Không ghi tên run thì mặc định r13. Đổi ngưỡng GPU trống: MIN_FREE=30000 bash all.sh train ...
 # Log từng run: ~/splatad_paper/lanecheck/log_train_<run>.txt, log_do_<bước>.txt
 cd ~/splatad_paper/lanecheck || { echo ">>> LỖI: chưa có ~/splatad_paper/lanecheck"; exit 1; }
 MIN_FREE=${MIN_FREE:-40000}
 cmd=$1; shift
-runs=("$@"); [ ${#runs[@]} -eq 0 ] && runs=(r15 r16)
+runs=("$@"); [ ${#runs[@]} -eq 0 ] && runs=(r13)
 
 train_all() {
   local GPUS n k j r t=0

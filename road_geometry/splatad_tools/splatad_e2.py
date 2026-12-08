@@ -6,7 +6,7 @@ mask đường SegFormer (road_masks.py) cắt bản đồ -> bỏ phiếu cho �
 (<out>/road_prior.npz). D* = độ sâu nơi tia camera cắt bản đồ, kể cả vùng mù lidar. Gaussian "mặt đường" = Gaussian tĩnh
 trên ô đường, tâm cách mặt đất ≤ --e3-band m.
 
-Bốn thành phần của r13, mỗi cái bật/tắt riêng được (ablation: base = tắt hết, r1 = (1)+(2)+(3), r15 = r1 + (4a)):
+Bốn thành phần của r13, mỗi cái bật/tắt riêng được (ablation: base = tắt hết, r1 = (1)+(2)+(3)):
   (1) Loss độ sâu D* (--e2-depth-loss): λ · mean |log ED − log D*| trên pixel mask đường của ảnh train (ED = độ sâu
       SplatAD). Đạo hàm theo trọng số Gaussian i là (z_i − ED)/Σw -> phạt thẳng phần trọng số rơi ra SAU mặt đường.
   (2) Bỏ `close_points` khởi tạo nằm dưới mặt đất (--e2-drop-ug-init): 300k điểm ngẫu nhiên trong hộp cảnh, một nửa nằm
