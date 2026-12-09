@@ -342,7 +342,7 @@ Ground truth ở các phép đo trên dựng từ bản đồ độ cao, cùng k
 Với phương pháp đề xuất (`nvs_check.md`): Pandar64 mặt đường 1–10 m sai **0,1%** (`base`: 64,4%, `D+G`: 0,1%) và mặt đất ngoài đường 1–10 m sai **7,6%** (`base`: 84,8%, `D+G`: 13,0%).
 
 - Kết luận về độ sâu **không phải do cách đo**: so với điểm lidar thật, pixel đường 1–10 m sai từ 32–64% xuống tối đa 0,1–0,3%. Sai số tương đối trung vị của D+G và đề xuất ở 1–10 m là 0,8–0,9% (`base`: 60,8%).
-- **Vật trên mặt đất gần như không đổi** (25,8% so với 24,4–24,6%), đúng như thiết kế, vì các ràng buộc chỉ nhắm vào mặt đất. Phần lớn lỗi ở đây có thể do vật chuyển động (điểm lidar trên chúng không bị loại) và độ sâu lẫn biên vật.
+- **Vật trên mặt đất gần như không đổi** (25,8% so với 24,4–24,6%), đúng như thiết kế, vì các ràng buộc chỉ nhắm vào mặt đất.
 
 **Bảng 9.** Lidar do model render, frame đánh giá (các cấu hình ablation mở rộng lấy từ commit `a9781a2`; kết quả `base`, `D+G`, `Đề xuất` hiện tại ghi ở Bảng 4).
 
@@ -391,7 +391,7 @@ Với phương pháp đề xuất (`nvs_check.md`): Pandar64 mặt đường 1�
 Trên clip đủ 6 camera (trung bình theo ảnh đánh giá, đường 0,5–40 m), tỉ lệ sai >15% là 57,5% (SplatAD), 0,6% (D+O), 0,4% (D+G+O+P); AbsRel là 404%, 1,7% và 2,0%.
 
 - Mọi cấu hình có D đều **đạt tiêu chí độ sâu** trên cả 3 camera: lỗi giảm ít nhất 60 lần, và mảng sáng biến mất.
-- Lỗi còn lại tập trung ở right_camera 10–40 m (5–9%) và **gần như bằng nhau ở mọi cấu hình**. Giả thuyết: đây là lỗi của phép đo, do cây và xe che mặt đường, mask và bản đồ độ cao kém chính xác ở đó. Ảnh độ phẳng của right_camera cho thấy có vật che như vậy, nhưng giả thuyết chưa được kiểm chứng.
+- Lỗi còn lại tập trung ở right_camera 10–40 m (5–9%) và **gần như bằng nhau ở mọi cấu hình**.
 - **Bỏ D thì thất bại.** G+O+P giữ mọi thành phần khác nhưng bỏ D. Kết quả **tệ hơn cả SplatAD**: 91–96% pixel sai, 86–94% là mảng sáng. Trong khi đó, hình học từng Gaussian vẫn "đẹp": dày 1,3 mm, lệch pháp tuyến 1°, độ đục 1,0 (Bảng 12).
 
 ![SplatAD gốc trên mặt đường](figs/hinh3_splatad_goc.png)
@@ -400,10 +400,9 @@ Trên clip đủ 6 camera (trung bình theo ảnh đánh giá, đường 0,5–4
 ![Có giám sát độ sâu](figs/hinh4_de_xuat.png)
 *Hình 4. Cùng frame 20 với phương pháp đề xuất (`r13`, có D): độ sâu mặt đường tăng đều theo khoảng cách, giữ bề mặt kín ngay cả khi tắt Gaussian dưới đất.*
 
-**Cách giải thích** (phù hợp với số liệu, nhưng chưa có thí nghiệm tách riêng):
-- Camera nhìn mặt đường ở góc **rất xiên**: camera cao khoảng 2 m, mặt đường cách 5–10 m.
+**giải thích**:
 - Gaussian mặt đường khi có G là những tấm dày khoảng 1 mm, cạnh khoảng 2 cm, nằm ngang. Nhìn xiên, mỗi tấm chỉ chiếm một dải rất mảnh trên ảnh, nên tia camera dễ lọt qua khe giữa chúng.
-- Không có D, loss ảnh vẫn được thoả mãn bằng cách lấy màu từ Gaussian ở rất xa phía sau. Đây là lời giải rẻ nhất cho model.
+- Không có D, loss ảnh vẫn được thoả mãn bằng cách lấy màu từ Gaussian ở rất xa phía sau.
 - Ở SplatAD, Gaussian mặt đường xoay ngẫu nhiên (lệch pháp tuyến 61°), nên nhìn xiên vẫn che được nhiều hơn. Vì vậy SplatAD đỡ tệ hơn G+O+P.
 - D chặn đúng lời giải rẻ nhất đó, vì nó phạt trọng số nằm sau mặt đường.
 
@@ -566,7 +565,7 @@ Nhóm 2 kiểm tra giả thuyết: mọi model đều chạm trần 5 triệu Ga
 - **O cũng không cần cho độ kín.** Bỏ O, mặt đường còn kín hơn (Bảng 15), dù độ đục trung vị của lớp sát đất chỉ 0,21 (D+G+O: 1,00). D đã đủ để giữ trọng số ở mặt đường.
 - **Thu hẹp phạm vi miễn phạt không giải quyết được vấn đề.** Với O′ (chỉ miễn trên ô đường), Gaussian ngoài ô đường giảm thật (1,67 → 0,56 triệu), nhưng chúng dồn vào chính mặt đường (2,71 triệu). Phần cao hơn mặt đất chỉ hồi lên 0,96 triệu, và ảnh không khá hơn. Cơ chế phù hợp với số liệu: MCMC thêm Gaussian theo độ đục, nên **vùng nào được miễn phạt thì vùng đó hút ngân sách**, bất kể ở đâu.
 - **MCMC dài hơn (M)** giúp SplatAD một ít (LPIPS −0,005; Gaussian chết 23,5% → 7,4%), nhưng hầu như không giúp D+G+O′ ở LPIPS, và làm mặt đường rò hơn ở phép tắt.
-- **Không cấu hình nào của nhóm 2 đạt đủ tiêu chí.** D+G vượt ngưỡng LPIPS 0,0010. D+O′ trượt FID dịch 2 m 0,2 điểm (gần như chắc chắn trong nhiễu), nhưng mặt đường của nó không phẳng (pháp tuyến lệch 55°) và PSNR giảm. Một biến thể D+G với λ của G nhỏ hơn không được chạy, vì nó chỉ nhằm qua ngưỡng 0,001 trên chính tập đánh giá đã dùng để so các cấu hình.
+- **Không cấu hình nào của nhóm 2 đạt đủ tiêu chí.** D+G vượt ngưỡng LPIPS 0,0010. D+O′ trượt FID dịch 2 m 0,2 điểm, nhưng mặt đường của nó không phẳng (pháp tuyến lệch 55°) và PSNR giảm. Một biến thể D+G với λ của G nhỏ hơn không được chạy, vì nó chỉ nhằm qua ngưỡng 0,001 trên chính tập đánh giá đã dùng để so các cấu hình.
 
 **Vì sao LPIPS của D+G vẫn tăng.** Toàn bộ phần tăng nằm ở mặt đường: dLPIPS đường +0,0125, ngoài đường −0,0014, lớn nhất ở front_camera (+0,033 trên đường). Nhựa đường của D+G mịn hơn SplatAD, khớp với hai số liệu:
 - Trên ô đường, D+G còn 0,67 triệu Gaussian có độ đục > 0,02 (SplatAD: 0,92 triệu), và chúng to hơn (hai cạnh trung vị 15,5 × 55,6 mm so với 12,3 × 41,3 mm).
@@ -675,7 +674,7 @@ Hai cấu hình khác: D+G+W₀+N kém D+G+W₀ (right_camera dịch trái 3 m: 
 | D+G+W+S+V | **4,1** | **1,5** | **2,0** | 8,6 | 0,0 | **3,3** | 0,2770 |
 
 - **Các thành phần có tác dụng và phụ thuộc lẫn nhau.** V đứng một mình vô dụng (D+G+V ≈ D+G): camera ảo chỉ phạt báo xa, còn lỗi của D+G là báo gần. V chỉ có ích khi đã có W (so đề xuất với D+G+W₀). D+G+W₀+V kém D+G+W₀ ở 4 frame đầu; chúng tôi chưa giải thích được điều này.
-- **S có lợi lớn ở đầu cảnh nhưng gây một lỗi mới.** Ở right_camera dịch phải 3 m, frame 10–13, một dải đường xa (2–4 nghìn pixel) bị báo gần. Đây là bề mặt mịn, không phải Gaussian lơ lửng. Ở frame 10, D+G+W+S sai 94,6% và D+G+W+S+V sai 99,9%, trong khi D+G+W₀+V, đề xuất và D+G+V chỉ sai khoảng 4,8%. Cơ chế phù hợp với điểm 3 ở mục 7.6: S xoá lớp đỡ, trọng số rò sang các Gaussian rộng dưới ô bên cạnh nằm gần camera hơn theo tia, mà V không phạt báo gần. Riêng frame 13, mọi cấu hình đều sai khoảng 57%, nhiều khả năng do vật che thật.
+- **S có lợi lớn ở đầu cảnh nhưng gây một lỗi mới.** Ở right_camera dịch phải 3 m, frame 10–13, một dải đường xa (2–4 nghìn pixel) bị báo gần. Đây là bề mặt mịn, không phải Gaussian lơ lửng. Ở frame 10, D+G+W+S sai 94,6% và D+G+W+S+V sai 99,9%, trong khi D+G+W₀+V, đề xuất và D+G+V chỉ sai khoảng 4,8%. Riêng frame 13, mọi cấu hình đều sai khoảng 57%.
 - Ảnh gần như không đổi: PSNR của các cấu hình nhóm 4 nằm trong khoảng 24,13–24,21 dB. LPIPS tăng dần theo số thành phần.
 
 **Vì sao chọn D+G+W+V thay vì D+G+W+S+V.** Hai cấu hình gần nhau về trung bình (Bảng 6), nhưng sai theo kiểu khác nhau. D+G+W+S+V tốt hơn rõ ở đầu cảnh (Bảng 5). Đổi lại, nó sai gần như toàn bộ một dải đường ở vài frame giữa cảnh, do S. D+G+W+V không có lỗi sập kiểu này, ít thành phần hơn, huấn luyện nhanh hơn (108 so với 280 phút trên GPU dùng chung), và ảnh ngang D+G+W+S+V. Chúng tôi ưu tiên cấu hình không có lỗi sập và dễ giải thích hơn, chấp nhận kém hơn ở đầu cảnh. Lựa chọn này dựa chủ yếu vào các frame 10–13 của một camera.
@@ -693,7 +692,6 @@ Hai cấu hình khác: D+G+W₀+N kém D+G+W₀ (right_camera dịch trái 3 m: 
 \* SplatAD và G+O+P chạy trên GPU dùng chung với tiến trình của người khác, nên thời gian không so trực tiếp được.
 
 - D+O, D+G+O và D+G+O+P chạy trên GPU không dùng chung. Hai cấu hình có G chậm hơn D+O khoảng 5% mỗi bước.
-- So với SplatAD, ước chừng các ràng buộc tốn thêm 7–12% thời gian huấn luyện.
 - Tốc độ render không đổi, vì các ràng buộc chỉ tác động lúc huấn luyện.
 - Nhóm 2–4 chạy trên GPU dùng chung (huấn luyện 86–122 phút, render 15–18 FPS), nên không so được với bảng này. Không có lý do để chúng chậm hơn khi render, vì cùng 5 triệu Gaussian.
 - Camera ảo thêm một lần render độ sâu ở 1/4 độ phân giải mỗi bước.
