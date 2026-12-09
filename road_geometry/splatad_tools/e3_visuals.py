@@ -341,7 +341,7 @@ def cmd_compose(a):
     Z = np.load(a.prior) if a.prior else None
     grid = Grid(Z) if Z is not None else None
     info = json.loads(str(Z["info"])) if Z is not None else {}
-    S = ["# E3: hình minh hoạ", "", f"Model: {', '.join(models)}. Camera: {', '.join(cams)}.", ""]
+    S = ["# Ràng buộc mặt đường: hình minh hoạ", "", f"Model: {', '.join(models)}. Camera: {', '.join(cams)}.", ""]
     F14, F18 = font(14), font(18)
     pal = {"base": "#7f7f7f", "r1": "#1f77b4", "r13": "#d62728"}
 
@@ -930,7 +930,7 @@ def main():
     r.add_argument("--band", type=float, default=0.3)
     r.add_argument("--max-frames", type=int, default=0)
     r.add_argument("--dstar-pose", choices=["viewmat", "c2w"], default="viewmat",
-                    help="Pose tính D*: viewmat gsplat đã render (mặc định) / c2w dataset (cách đo trước 12/2026)")
+                    help="Pose tính D*: viewmat gsplat đã render (mặc định) / c2w dataset")
     r.add_argument("--frame-step", type=int, default=1)
     r.add_argument("--data-root", type=Path, default=None)
     r.add_argument("--common", action="store_true", help="Ghi thêm ảnh thật, D*, lidar, mask (chỉ cần cho 1 model)")

@@ -258,7 +258,7 @@ class Probe:
 
     def dstar_c2w(self, cam, pose="viewmat", vm=None):
         """c2w [3, 4] (OpenGL) để tính D* cho ảnh render của `cam`: theo viewmat gsplat đã dùng (mặc định: cùng camera đã
-        tạo ra ảnh độ sâu) hoặc c2w dataset ("c2w", cách đo của mọi số liệu trước 12/2026; hai cách lệch Bad15 <= 0,4 điểm)."""
+        tạo ra ảnh độ sâu) hoặc c2w dataset ("c2w")."""
         if pose == "c2w":
             return cam.camera_to_worlds[0].float()
         if vm is None:
@@ -401,7 +401,7 @@ def main():
     ap.add_argument("--ds", type=int, default=2, help="Lưu bản đồ/ảnh ở độ phân giải 1/ds (lấy mẫu cách ds pixel)")
     ap.add_argument("--max-frames", type=int, default=0, help="0 = tất cả")
     ap.add_argument("--dstar-pose", choices=["viewmat", "c2w"], default="viewmat",
-                    help="Pose tính D*: viewmat gsplat đã render (mặc định) / c2w dataset (cách đo trước 12/2026)")
+                    help="Pose tính D*: viewmat gsplat đã render (mặc định) / c2w dataset")
     ap.add_argument("--frame-step", type=int, default=1)
     ap.add_argument("--below", type=float, default=0.5, help="Gaussian có tâm thấp hơn mặt đất quá ngưỡng này (m) = dưới đất")
     ap.add_argument("--cell", type=float, default=0.5, help="Kích thước ô bản đồ độ cao (m)")

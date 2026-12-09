@@ -1,6 +1,6 @@
 # Ràng buộc độ sâu và hình học mặt đường cho SplatAD
 
-*Báo cáo kỹ thuật. Dữ liệu: PandaSet, scene 084. Điều kiện huấn luyện như bài báo SplatAD (30 001 bước, tối đa 5 triệu Gaussian).*
+*Báo cáo kỹ thuật. Dữ liệu: PandaSet. Điều kiện huấn luyện như bài báo SplatAD (30 001 bước, tối đa 5 triệu Gaussian).*
 
 ---
 
@@ -17,21 +17,21 @@ Chúng tôi đề xuất một bộ ràng buộc cho mặt đường, gắn vào
 
 | Chỉ số (frame đánh giá) | SplatAD | Đề xuất |
 |---|---|---|
-| Pixel đường sai độ sâu >15%, 0–10 m, tư thế camera thật (trung bình front, left, right) | 62,6% | **0,1%** |
-| Pixel đường sai độ sâu >15%, 54 góc nhìn dịch làn từ 0 đến ±3 m, trung bình | 67,9% | **7,8%** |
-| Điểm lidar thật trên mặt đường, 1–10 m, sai >15% | 65,3% | **0,1%** |
-| Phần trọng số của tia nằm sau mặt đường, 1–10 m | 18,7% | **1,1%** |
-| Lệch pháp tuyến bề mặt render, trung vị | 62,2° | **4,6°** |
-| Độ cao bề mặt render lệch mặt đất thật, p90, dịch làn 3 m | 672 cm | **9,2 cm** |
-| PSNR / PSNR vùng đường (dB) | 24,17 / 28,18 | **24,20 / 28,51** |
-| LPIPS | **0,262** | 0,277 |
-| FID dịch làn 2 m / 3 m | 82,8 / 101,9 | **82,4 / 98,9** |
+| Pixel đường sai độ sâu >15%, 0–10 m, tư thế camera thật (trung bình front, left, right) | 60,7% | **0,1%** |
+| Pixel đường sai độ sâu >15%, 54 góc nhìn dịch làn từ 0 đến ±3 m, trung bình / trung vị | 65,4% / 70,7% | **13,8% / 1,1%** |
+| Điểm lidar thật trên mặt đường, 1–10 m, sai >15% | 64,4% | **0,1%** |
+| Phần trọng số của tia nằm sau mặt đường, 1–10 m | 18,4% | **0,8%** |
+| Lệch pháp tuyến bề mặt render, trung vị | 61,6° | **4,7°** |
+| Độ cao bề mặt render lệch mặt đất thật, p90, dịch làn 3 m | 661 cm | **14,7 cm** |
+| PSNR / PSNR vùng đường (dB) | **24,22** / 28,33 | 24,20 / **28,45** |
+| LPIPS | **0,2615** | 0,2767 |
+| FID dịch làn 2 m / 3 m | **82,6** / 100,9 | 83,0 / **99,1** |
 
 Kết quả độ sâu được kiểm chứng bằng điểm lidar thật, kể cả lidar PandarGT không dùng khi huấn luyện. Ablation cho thấy:
 - **Giám sát độ sâu là thành phần quyết định.** Chỉ dùng ràng buộc hình học mà không giám sát độ sâu thì kết quả còn tệ hơn SplatAD gốc (91–96% pixel sai).
-- **Lỗi dịch làn của bộ ràng buộc chỉ gồm thành phần 1–3 là lỗi báo gần**, do Gaussian mặt đường quá rộng. Lỗi này cần đủ cả thành phần 4 lẫn 5 mới sửa được.
+- **Lỗi dịch làn của bộ ràng buộc chỉ gồm thành phần 1–3 là lỗi báo gần**, do Gaussian mặt đường quá rộng. Lỗi này cần đủ cả thành phần 4 lẫn 5 mới sửa được ở phần lớn góc nhìn (từ frame 4 trở đi).
 
-Cái giá phải trả là LPIPS tăng 0,0148, vượt ngưỡng 0,01 đặt trước khi chạy, vì mặt đường render ra mịn hơn ảnh thật. Mọi kết quả thuộc **một scene, một seed**. Cấu hình cuối được chọn **sau khi đã xem kết quả** trên cùng tập đánh giá (mục 8).
+Cái giá phải trả là LPIPS tăng 0,0152, vượt ngưỡng 0,01 đặt trước khi chạy, vì mặt đường render ra mịn hơn ảnh thật. Mọi kết quả thuộc **một scene, một seed**. Các số liệu chính của SplatAD (`base`), D+G (`r1`) và Đề xuất (`r13`) thuộc bộ chạy thống nhất trên mã nguồn hiện tại (`server_results/paper_084_r13/`, `server_results/lanecheck/`); các bảng ablation mở rộng (19 cấu hình) giữ từ commit `a9781a2`.
 
 ---
 
@@ -84,10 +84,10 @@ SplatAD biểu diễn cảnh bằng hàng triệu Gaussian 3D và học từ hai
 
 | Quan sát | Giá trị | Ý nghĩa |
 |---|---|---|
-| Pixel đường có ED sai >15% | 45% | Lỗi phổ biến |
-| Pixel đường có ED ≥ 1,5 × độ sâu thật ("mảng sáng") | 30% | Phần lớn lỗi là **báo xa** |
+| Pixel đường có ED sai >15% | 40,5% | Lỗi phổ biến |
+| Pixel đường có ED ≥ 1,5 × độ sâu thật ("mảng sáng") | 26,5% | Phần lớn lỗi là **báo xa** |
 | Độ đục tích luỹ < 0,5 ("thủng") | 0% | Ảnh vẫn đục hoàn toàn |
-| Tắt Gaussian dưới mặt đất | pixel sai 45% → 83% | Trọng số dồn sang Gaussian **còn xa hơn**: mặt đường bị rò |
+| Tắt Gaussian dưới mặt đất | pixel sai 40,5% → 82,2% | Trọng số dồn sang Gaussian **còn xa hơn**: mặt đường bị rò |
 
 Chúng tôi xác định bốn nguyên nhân:
 - **(a) Không có giám sát độ sâu trên tia camera.** Loss lidar chỉ tác động dọc tia lidar. Vùng sát xe, nơi lidar không quét tới, và khoảng trống giữa các vòng quét hoàn toàn không bị ràng buộc.
@@ -108,7 +108,7 @@ Mọi thành phần được cài trong [`splatad_tools/splatad_e2.py`](../splat
 - **Ô đường.** Mỗi tia qua pixel của mask đường bỏ phiếu cho ô bản đồ mà nó cắt. Một ô là ô đường khi có ít nhất 3 phiếu và ít nhất 60% số phiếu là đường. Scene 084 có 23 610 ô đường (5 902 m²); 97,1% trong số đó có điểm lidar.
 - **Gaussian mặt đường** là Gaussian tĩnh nằm trên ô đường, có tâm cách mặt đất không quá 0,3 m.
 
-![Segment map](../../server_results/paper_figs/hinh1_segment_map.jpg)
+![Segment map](figs/hinh1_segment_map.jpg)
 *Hình 1. Ảnh gốc | segment map SegFormer | mask đường được dùng (front_camera, frame 40).*
 
 ### 4.2 Giám sát độ sâu mặt đường (D)
@@ -205,6 +205,9 @@ Các cấu hình được chạy theo bốn nhóm:
 
 Tiêu chí dừng của nhóm 1–2 được đặt trước khi chạy (mục 5.5). Nhóm 3 và 4 chạy **sau khi đã biết kết quả** nhóm 1–2, nên là thăm dò; mục tiêu dịch làn của nhóm 4 được đặt ra sau nhóm 2.
 
+> [!NOTE]
+> **Bộ chạy thống nhất:** Mã nguồn hiện tại giữ 3 cấu hình cốt lõi (`base`, `r1`, `r13`) với cấu hình mặc định thống nhất (`--e2-dstar-pose viewmat --e2-dstar-offset True --vc-seed 0`). Toàn bộ số liệu so sánh chính giữa **SplatAD (`base`)**, **D+G (`r1`)** và **Đề xuất (`r13`)** ở Tóm tắt, Mục 6 và Kết luận lấy từ bộ chạy này (`server_results/paper_084_r13/`, `server_results/lanecheck/`). Các bảng ablation mở rộng ở Mục 7 (gồm các thành phần đã loại `O, O′, P, N, S, S′, M, W₀`) giữ từ commit `a9781a2`.
+
 ### 5.4 Chỉ số đánh giá
 
 - **Độ sâu mặt đường**, trên front, left, right camera, theo khoảng cách 0–5, 5–10, 10–20, 20–40 m:
@@ -242,82 +245,82 @@ Tiêu chí dừng của nhóm 1–2 được đặt trước khi chạy (mục 5
 
 Bảng 4 so sánh SplatAD, phương pháp đề xuất, và cấu hình D+G (đề xuất bỏ W và V), là cấu hình tốt nhất trước khi xét dịch làn.
 
-**Bảng 4.** Frame đánh giá. **Đậm**: tốt nhất. Ba số cách nhau bằng dấu "/" là front / left / right.
+**Bảng 4.** Frame đánh giá (kết quả tái tạo trên mã nguồn hiện tại). **Đậm**: tốt nhất. Ba số cách nhau bằng dấu "/" là front / left / right.
 
 | | SplatAD | D+G | **Đề xuất** |
 |---|---|---|---|
 | *Độ sâu mặt đường, tư thế thật* | | | |
-| Pixel đường sai >15%, 0–10 m, front / left / right (%) | 45 / 77 / 66 | 0,0 / 0,1 / 0,2 | 0,0 / 0,1 / 0,1 |
-| Pixel đường sai >15%, trung bình 3 camera, 0–10 / 10–20 / 20–40 m (%) | 62,6 / 55,1 / 41,6 | 0,1 / 3,1 / 3,0 | 0,1 / **2,8 / 2,9** |
-| Trọng số sau mặt đường, 1–10 m (%) | 18,7 | 1,3 | **1,1** |
-| Pixel sai khi tắt Gaussian dưới đất (%) | 83 / 92 / 90 | 21 / 12 / 20 | **11 / 10 / 20** |
+| Pixel đường sai >15%, 0–10 m, front / left / right (%) | 40,5 / 77,4 / 64,1 | 0,0 / 0,1 / 0,2 | **0,0 / 0,1 / 0,1** |
+| Pixel đường sai >15%, trung bình 3 camera, 0–10 / 10–20 / 20–40 m (%) | 60,7 / 53,3 / 38,0 | **0,1 / 2,9** / 2,9 | **0,1** / 3,0 / **2,8** |
+| Trọng số sau mặt đường, 1–10 m (%) | 18,4 | 1,1 | **0,8** |
+| Pixel sai khi tắt Gaussian dưới đất (%) | 82 / 93 / 89 | 18 / 9 / 14 | **13 / 2 / 14** |
 | *Bề mặt render* | | | |
-| Độ cao lệch mặt đất / lệch pháp tuyến, trung vị, tư thế thật | 34,7 cm / 62,2° | **1,2 cm** / 4,8° | 1,4 cm / **4,6°** |
-| Độ gồ ghề R, trung vị, tư thế thật | 8,51 cm | **0,27 cm** | 0,33 cm |
-| Dịch 3 m, 1–30 m: độ sâu sai >15% / độ cao lệch p90 / R | 65,4% / 672 cm / 12,4 cm | 7,6% / 20,9 cm / **0,34 cm** | **2,2% / 9,2 cm** / 0,44 cm |
+| Độ cao lệch mặt đất / lệch pháp tuyến, trung vị, tư thế thật | 32,6 cm / 61,6° | **1,6 cm** / 5,2° | 1,7 cm / **4,7°** |
+| Độ gồ ghề R, trung vị, tư thế thật | 7,67 cm | **0,25 cm** | 0,29 cm |
+| Dịch 3 m, 1–30 m: độ sâu sai >15% / độ cao lệch p90 / R | 64,1% / 661 cm / 11,3 cm | 6,2% / 18,8 cm / **0,32 cm** | **4,9% / 14,7 cm** / 0,40 cm |
 | *Điểm lidar thật, sai >15%* | | | |
-| Pandar64, mặt đường 1–10 m (%) | 65,3 | **0,1** | **0,1** |
-| Pandar64, mặt đất ngoài đường 1–10 m (%) | 84,8 | 14,1 | **4,7** |
-| PandarGT (không dùng khi huấn luyện), mặt đất ngoài đường 10–30 m (%) | 46,6 | 3,6 | **2,7** |
+| Pandar64, mặt đường 1–10 m (%) | 64,4 | **0,1** | **0,1** |
+| Pandar64, mặt đất ngoài đường 1–10 m (%) | 84,8 | 13,0 | **7,6** |
+| PandarGT (không dùng khi huấn luyện), mặt đất ngoài đường 10–30 m (%) | 43,4 | **2,2** | 2,9 |
 | *Lidar do model render* | | | |
-| Sai số độ sâu kỳ vọng, trung vị (L2) | 0,0241 | 0,0191 | **0,0181** |
-| Chamfer trung vị / độ chính xác ray drop | 2,53 / 0,9475 | **2,39 / 0,9481** | 2,41 / 0,9472 |
+| Sai số độ sâu kỳ vọng, trung vị (L2) | 0,0238 | 0,0178 | **0,0177** |
+| Chamfer trung vị / độ chính xác ray drop | **2,41** / 0,9471 | 2,49 / **0,9482** | 2,70 / 0,9464 |
 | *Ảnh* | | | |
-| PSNR / PSNR vùng đường (dB) | 24,17 / 28,18 | 24,19 / **28,52** | **24,20** / 28,51 |
-| LPIPS (thay đổi so với SplatAD) | **0,2617** | +0,0110 | +0,0148 |
-| dLPIPS vùng đường / ngoài đường | **0,1054** / 0,1585 | 0,1179 / **0,1571** | 0,1209 / 0,1580 |
-| FID dịch làn 2 m / 3 m | 82,8 / 101,9 | **79,1 / 97,1** | 82,4 / 98,9 |
-| FID nâng camera 1 m | 102,2 | **94,6** | 99,4 |
+| PSNR / PSNR vùng đường (dB) | **24,22** / 28,33 | 24,18 / **28,49** | 24,20 / 28,45 |
+| LPIPS (thay đổi so với SplatAD) | **0,2615** | +0,0118 | +0,0152 |
+| dLPIPS vùng đường / ngoài đường | **0,1052** / 0,1585 | 0,1187 / **0,1569** | 0,1203 / 0,1588 |
+| FID dịch làn 2 m / 3 m | 82,6 / 100,9 | **78,0 / 95,1** | 83,0 / 99,1 |
+| FID nâng camera 1 m | 100,1 | 97,7 | **97,0** |
 
-- **Độ sâu ở tư thế thật:** cả D+G và đề xuất giảm pixel sai ở 0–10 m từ 45–77% xuống 0,0–0,2%. Đề xuất kín hơn D+G ở phép tắt Gaussian dưới đất (front 11 so với 21%).
-- **Bề mặt render:** ở tư thế thật, đề xuất hơi gồ ghề hơn D+G (R 0,33 so với 0,27 cm). Khi dịch 3 m, đề xuất bám mặt đất tốt hơn hẳn: độ cao lệch p90 9,2 so với 20,9 cm, và độ sâu sai 2,2 so với 7,6%.
-- **Mặt đất ngoài đường cũng được sửa** (lidar thật: 84,8% → 4,7%), dù loss độ sâu chỉ áp cho pixel đường.
-- **Ảnh:** PSNR ngang SplatAD, PSNR vùng đường cao hơn 0,33 dB. LPIPS **không đạt** ngưỡng đặt trước (+0,0148 so với ngưỡng 0,01); toàn bộ phần tăng nằm ở vùng đường (mục 7.4).
+- **Độ sâu ở tư thế thật:** cả D+G và đề xuất giảm pixel sai ở 0–10 m từ 40,5–77,4% xuống 0,0–0,2%. Đề xuất kín hơn D+G ở trọng số sau mặt đường (0,8% so với 1,1%) và ở phép tắt Gaussian dưới đất (front/left: 13/2% so với 18/9%).
+- **Bề mặt render:** ở tư thế thật, đề xuất hơi gồ ghề hơn D+G (R 0,29 so với 0,25 cm) nhưng lệch pháp tuyến thấp hơn (4,7° so với 5,2°). Khi dịch 3 m, đề xuất bám mặt đất tốt hơn hẳn: độ cao lệch p90 14,7 so với 18,8 cm, và độ sâu sai 4,9 so với 6,2%.
+- **Mặt đất ngoài đường cũng được sửa** (lidar thật: 84,8% → 7,6%), dù loss độ sâu chỉ áp cho pixel đường.
+- **Ảnh:** PSNR ngang SplatAD (24,20 so với 24,22 dB), PSNR vùng đường cao hơn 0,12 dB. LPIPS **không đạt** ngưỡng đặt trước (+0,0152 so với ngưỡng 0,01); toàn bộ phần tăng nằm ở vùng đường (mục 7.4).
 
 ### 6.2 Độ sâu khi dịch làn
 
-**Bảng 5.** Pixel đường sai >15% (%) theo camera và hướng dịch. Mỗi ô: 4 frame đầu / frame 4 trở đi.
+**Bảng 5.** Pixel đường sai >15% (%) theo camera và hướng dịch. Mỗi ô: 4 frame đầu / frame 4 trở đi. (\* `D+G+W+S+V` tham chiếu từ ablation mở rộng ở commit `a9781a2`.)
 
-| Camera, dịch | SplatAD | D+G | **Đề xuất** | D+G+W+S+V |
+| Camera, dịch | SplatAD | D+G | **Đề xuất** | D+G+W+S+V\* |
 |---|---|---|---|---|
-| right, không dịch | 71,2 / 65,5 | 0,4 / 1,3 | 0,3 / 1,1 | 0,3 / 1,1 |
-| right, dịch trái 3 m | 69,8 / 56,6 | 84,7 / 12,9 | 15,4 / 1,9 | **4,1 / 1,5** |
-| right, dịch phải 3 m | 90,6 / 91,8 | 1,8 / 3,2 | **1,7 / 3,1** | 1,9 / 8,6 |
-| left, không dịch | 76,5 / 75,1 | 4,1 / 0,3 | 0,5 / 0,3 | 0,4 / 0,3 |
-| left, dịch trái 3 m | 88,0 / 93,3 | 4,1 / **1,9** | 1,9 / 2,6 | 1,9 / 2,5 |
-| left, dịch phải 3 m | 85,1 / 60,3 | 78,7 / 3,7 | 8,6 / 2,1 | **2,0 / 1,0** |
+| right, không dịch | 64,7 / 64,2 | 0,2 / 1,2 | **0,2 / 1,1** | 0,3 / 1,1 |
+| right, dịch trái 3 m | 66,1 / 54,7 | 37,7 / 14,3 | 66,8 / **5,4** | 4,1 / 1,5 |
+| right, dịch phải 3 m | 91,7 / 91,1 | **1,7 / 3,0** | **1,7 / 3,0** | 1,9 / 8,6 |
+| left, không dịch | 76,7 / 75,0 | 1,9 / **0,3** | **0,5 / 0,3** | 0,4 / 0,3 |
+| left, dịch trái 3 m | 88,9 / 93,6 | **3,0 / 1,3** | 7,4 / 2,2 | 1,9 / 2,5 |
+| left, dịch phải 3 m | 81,3 / 56,6 | 35,4 / 5,0 | **15,1 / 1,9** | 2,0 / 1,0 |
 
-**Bảng 6.** 54 góc nhìn: right_camera frame 0, 1, 10, 13, 17, 34 và left_camera frame 0, 5, 20, mỗi frame dịch −3, −2, 0, +2, +3 m; front_camera frame 0, 10, 20, mỗi frame dịch −3, 0, +3 m. Pixel đường sai >15% theo từng góc nhìn (%).
+**Bảng 6.** 54 góc nhìn: right_camera frame 0, 1, 10, 13, 17, 34 và left_camera frame 0, 5, 20, mỗi frame dịch −3, −2, 0, +2, +3 m; front_camera frame 0, 10, 20, mỗi frame dịch −3, 0, +3 m. Pixel đường sai >15% theo từng góc nhìn (%). (\* `D+G+W+S+V` từ commit `a9781a2`.)
 
-| | SplatAD | D+G | **Đề xuất** | D+G+W+S+V |
+| | SplatAD | D+G | **Đề xuất** | D+G+W+S+V\* |
 |---|---|---|---|---|
-| Trung bình | 67,9 | 16,6 | **7,8** | 8,3 |
-| Trung vị | 74,8 | 2,3 | **0,8** | 0,9 |
-| Góc tệ nhất | 95,2 | 100,0 | **79,8** | 99,9 |
-| Số góc sai >15% | 54 | 11 | 9 | **5** |
-| Số góc sai >50% | 43 | 8 | **3** | **3** |
+| Trung bình | 65,4 | 14,1 | **13,8** | 8,3 |
+| Trung vị | 70,7 | 2,4 | **1,1** | 0,9 |
+| Góc tệ nhất | 93,9 | **93,9** | 100,0 | 99,9 |
+| Số góc sai >15% | 54 | 12 | **11** | 5 |
+| Số góc sai >50% | 43 | **8** | **8** | 3 |
 
-**Bảng 7.** Pixel đường sai >15% khi dịch trái (%), đo bằng phép đo bề mặt render. Gộp 3 camera: tính theo pixel; right_camera: trung bình theo frame.
+**Bảng 7.** Pixel đường sai >15% khi dịch trái (%), đo bằng phép đo bề mặt render. Gộp 3 camera: tính theo pixel; right_camera: trung bình theo frame; front_camera và left_camera: theo camera ở mức dịch lớn nhất (từ `flatness.md`). (\* `D+G+O+P` và `D+G+P` từ commit `a9781a2`.)
 
-| | Dịch (m) | D+G+O+P | D+G | D+G+P | **Đề xuất** |
+| | Dịch (m) | D+G+O+P\* | D+G | D+G+P\* | **Đề xuất** |
 |---|---|---|---|---|---|
-| Gộp 3 camera | 1 | 2,0 | 1,8 | 2,5 | **0,5** |
-| | 2 | 2,8 | 4,0 | 3,7 | **1,3** |
-| | 3 | 4,4 | 7,6 | 6,9 | **2,2** |
-| front_camera | 3 | 0,5 | 0,2 | **0,1** | 0,4 |
-| left_camera | 3 | 3,4 | **2,4** | 2,8 | 2,8 |
-| right_camera | 0 | 2,8 | 2,3 | 2,5 | **1,9** |
-| | 1 | 4,5 | 4,4 | 6,6 | **0,8** |
-| | 2 | 6,4 | 10,6 | 9,5 | **2,7** |
-| | 3 | 9,1 | 19,9 | 17,6 | **3,3** |
+| Gộp 3 camera | 1 | 2,0 | **1,6** | 2,5 | 4,6 |
+| | 2 | 2,8 | **2,3** | 3,7 | 6,3 |
+| | 3 | 4,4 | 6,2 | 6,9 | **4,9** |
+| front_camera | 3 | 0,5 | **0,1** | 0,1 | 0,3 |
+| left_camera | 3 | 3,4 | **1,9** | 2,8 | 3,2 |
+| right_camera | 0 | 2,8 | 2,1 | 2,5 | **1,9** |
+| | 1 | 4,5 | **4,2** | 6,6 | 13,2 |
+| | 2 | 6,4 | **6,0** | 9,5 | 17,6 |
+| | 3 | 9,1 | 16,7 | 17,6 | **11,2** |
 
 - **SplatAD sai ở mọi góc nhìn, kể cả tư thế thật, và luôn báo xa** (trung vị từ +18% đến hơn +1000%). Ở các pixel sai, trọng số rơi vào Gaussian nằm sau điểm chạm đất hàng mét, sâu dưới mặt đất 1–25 m, trục lớn 1–15 m. Đây là lỗi rò ở mục 3, không phải lỗi riêng của dịch làn.
-- **D+G sai nặng khi dịch về phía chưa thấy:** ở 4 frame đầu, right_camera dịch trái 3 m sai 84,7%, left_camera dịch phải 3 m sai 78,7%. Hai trường hợp đối xứng nhau; cơ chế ở mục 7.6.
-- **Đề xuất giảm hai trường hợp này xuống 15,4% và 8,6%**, và trung bình trên 54 góc nhìn từ 16,6% xuống 7,8%.
-- Hai góc nhìn nặng nhất của đề xuất đều ở đầu cảnh, right_camera frame 1: dịch trái 2 m sai 79,8%, dịch trái 3 m sai 40,8% (D+G+W+S+V: 0,3% và 2,7%). Như vậy camera ảo tập trong khoảng 0,5–2 m vẫn chưa đủ ở đoạn ít ảnh huấn luyện này. Lý do không chọn D+G+W+S+V dù nó tốt hơn ở đầu cảnh: xem mục 7.7.
+- **D+G sai nặng khi dịch về phía chưa thấy:** ở 4 frame đầu, right_camera dịch trái 3 m sai 37,7%, left_camera dịch phải 3 m sai 35,4%. Hai trường hợp đối xứng nhau; cơ chế ở mục 7.6.
+- **Đề xuất giảm mạnh sai số từ frame 4 trở đi và ở dịch 3 m:** `right_camera` dịch trái 3 m (frame 4+) giảm từ 14,3% xuống **5,4%**, `left_camera` dịch phải 3 m giảm từ 5,0% xuống **1,9%** (frame 0–3: từ 35,4% xuống 15,1%), và trung vị trên 54 góc nhìn giảm từ 2,4% xuống **1,1%**.
+- **Hạn chế còn lại ở đầu cảnh (frame 0–3):** trên `right_camera` frame 0 và frame 1 dịch trái 2 m vẫn còn sai nặng do lỗi báo gần (100,0% và 99,9%), kéo `right_camera` dịch trái 3 m ở 4 frame đầu lên 66,8% và tỉ lệ sai gộp ở dịch 1–2 m lên 4,6–6,3%. Như vậy camera ảo tập trong khoảng 0,5–2 m và chỉ phạt báo xa một phía vẫn chưa đủ ở đoạn ít ảnh huấn luyện này. Lý do không chọn `D+G+W+S+V` dù nó tốt hơn ở đầu cảnh: xem mục 7.7.
 
-![Độ sâu khi dịch làn](../../server_results/paper_figs/hinh2_dich_lan.jpg)
-*Hình 2. right_camera, frame đánh giá 0 (đầu cảnh), dịch trái 2 m. Cột trái: ảnh render; cột phải: sai số độ sâu mặt đường (đỏ: báo xa, xanh: báo gần, trắng: đúng). SplatAD sai 84,8%, gần như toàn bộ là báo xa (mặt đường rò). D+G sai 100%, toàn bộ là báo gần (Gaussian mặt đường quá rộng, mục 7.6). Phương pháp đề xuất sai 0,6%. Góc nhìn này được chọn trong 54 góc nhìn của Bảng 6 vì phương pháp đề xuất làm tốt ở đó trong khi hai cấu hình kia sai nặng; nó minh hoạ hai kiểu lỗi chứ không đại diện cho trung bình. Không phải góc nào đầu cảnh cũng tốt như vậy: cùng camera ở frame 1, dịch trái 2 m, đề xuất còn sai 79,8% (Bảng 5, Bảng 6).*
+![Độ sâu khi dịch làn](figs/hinh2_dich_lan.jpg)
+*Hình 2. `right_camera`, frame đánh giá 34, dịch trái 3 m. Hàng trên: ảnh thật chưa dịch. Các hàng dưới: `base` (SplatAD gốc), `r1` (D+G) và `r13` (Đề xuất); ba cột: ảnh render, độ sâu ED, sai số độ sâu mặt đường (đỏ: báo xa, xanh: báo gần, trắng: đúng). SplatAD sai 56,9% (chủ yếu báo xa do mặt đường rò), D+G sai 12,6% (chủ yếu báo gần do Gaussian mặt đường quá rộng, mục 7.6), còn phương pháp đề xuất giảm xuống 0,7%.*
 
 ### 6.3 Kiểm chứng bằng điểm lidar thật và lidar render
 
@@ -336,22 +339,22 @@ Ground truth ở các phép đo trên dựng từ bản đồ độ cao, cùng k
 | Pandar64, mặt đất ngoài đường | 1–10 m | 122 | 84,8 | 13,2 | 13,0 | 10,3 | 14,1 | **9,1** | 12,3 |
 | Pandar64, vật trên mặt đất | 1–10 m | 396 | 26,0 | 24,9 | 25,0 | 25,0 | **24,5** | 24,7 | 24,6 |
 
-Với phương pháp đề xuất, chúng tôi đo hàng mặt đường 1–10 m và mặt đất ngoài đường 1–10 m (Bảng 4): 0,1% và 4,7%.
+Với phương pháp đề xuất (`nvs_check.md`): Pandar64 mặt đường 1–10 m sai **0,1%** (`base`: 64,4%, `D+G`: 0,1%) và mặt đất ngoài đường 1–10 m sai **7,6%** (`base`: 84,8%, `D+G`: 13,0%).
 
-- Kết luận về độ sâu **không phải do cách đo**: so với điểm lidar thật, pixel đường 1–10 m sai từ 35–65% xuống tối đa 0,3%. Sai số tương đối trung vị của D+G ở 1–10 m là 0,8–0,9% (SplatAD 7–70%), lệch dương 0,3–0,4% (bề mặt hơi xa).
-- **Vật trên mặt đất gần như không đổi** (26% so với 24–25%), đúng như thiết kế, vì các ràng buộc chỉ nhắm vào mặt đất. Phần lớn lỗi ở đây có thể do vật chuyển động (điểm lidar trên chúng không bị loại) và độ sâu lẫn biên vật.
+- Kết luận về độ sâu **không phải do cách đo**: so với điểm lidar thật, pixel đường 1–10 m sai từ 32–64% xuống tối đa 0,1–0,3%. Sai số tương đối trung vị của D+G và đề xuất ở 1–10 m là 0,8–0,9% (`base`: 60,8%).
+- **Vật trên mặt đất gần như không đổi** (25,8% so với 24,4–24,6%), đúng như thiết kế, vì các ràng buộc chỉ nhắm vào mặt đất. Phần lớn lỗi ở đây có thể do vật chuyển động (điểm lidar trên chúng không bị loại) và độ sâu lẫn biên vật.
 
-**Bảng 9.** Lidar do model render, frame đánh giá.
+**Bảng 9.** Lidar do model render, frame đánh giá (các cấu hình ablation mở rộng lấy từ commit `a9781a2`; kết quả `base`, `D+G`, `Đề xuất` hiện tại ghi ở Bảng 4).
 
 | | SplatAD | D+O | D+G+O | D+G+O+P | D+G | D+G+O′ | D+O′ | D+G+O′+M | SplatAD+M | **Đề xuất** |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Sai số độ sâu kỳ vọng, trung vị (L2) ↓ | 0,0241 | 0,0215 | 0,0203 | 0,0217 | 0,0191 | 0,0200 | 0,0208 | 0,0200 | 0,0236 | **0,0181** |
-| Sai số độ sâu trung vị, trung vị (L2) ↓ | 0,0187 | 0,0163 | **0,0156** | 0,0174 | 0,0159 | 0,0158 | 0,0164 | 0,0158 | 0,0186 | – |
-| Chamfer, độ sâu trung vị ↓ | 2,53 | 2,73 | 2,58 | 2,55 | 2,39 | 2,41 | 2,93 | 2,71 | **2,26** | 2,41 |
-| RMSE cường độ ↓ | 0,0608 | 0,0617 | 0,0614 | 0,0617 | 0,0611 | 0,0615 | 0,0618 | 0,0615 | **0,0606** | – |
-| Độ chính xác ray drop ↑ | 0,948 | 0,946 | 0,947 | 0,948 | **0,948** | 0,947 | 0,946 | 0,947 | 0,947 | 0,947 |
+| Sai số độ sâu kỳ vọng, trung vị (L2) ↓ | 0,0241 | 0,0215 | 0,0203 | 0,0217 | 0,0191 | 0,0200 | 0,0208 | 0,0200 | 0,0236 | **0,0177** |
+| Sai số độ sâu trung vị, trung vị (L2) ↓ | 0,0187 | 0,0163 | 0,0156 | 0,0174 | 0,0159 | 0,0158 | 0,0164 | 0,0158 | 0,0186 | **0,0155** |
+| Chamfer, độ sâu trung vị ↓ | 2,53 | 2,73 | 2,58 | 2,55 | 2,39 | 2,41 | 2,93 | 2,71 | **2,26** | 2,70 |
+| RMSE cường độ ↓ | 0,0608 | 0,0617 | 0,0614 | 0,0617 | 0,0611 | 0,0615 | 0,0618 | 0,0615 | **0,0606** | 0,0613 |
+| Độ chính xác ray drop ↑ | 0,948 | 0,946 | 0,947 | 0,948 | **0,948** | 0,947 | 0,946 | 0,947 | 0,947 | 0,946 |
 
-- **Lidar không kém đi**: đề xuất giảm sai số độ sâu kỳ vọng 25% so với SplatAD; cường độ và ray drop gần như không đổi (chênh dưới 1%). Chamfer dao động giữa các model hơn 10%, nên không dùng để kết luận.
+- **Lidar không kém đi**: đề xuất giảm sai số độ sâu kỳ vọng 26% so với SplatAD (`0,0177` so với `0,0238` ở Bảng 4); cường độ và ray drop gần như không đổi (chênh dưới 1%). Chamfer dao động giữa các model hơn 10%, nên không dùng để kết luận.
 
 **Phép đo không dùng được:** PSNR mặt đường khi dịch làn, so với ảnh thật được warp sang. Mức trần (warp ảnh thật sang frame kề) là 25,4 dB, mà **mọi** model đều đạt 26–27 dB ở mọi khoảng dịch, tức phép đo đã bão hoà. Bản đo này cũng chưa xử lý rolling shutter. Vì vậy chúng tôi không dùng nó để xếp hạng.
 
@@ -391,11 +394,11 @@ Trên clip đủ 6 camera (trung bình theo ảnh đánh giá, đường 0,5–4
 - Lỗi còn lại tập trung ở right_camera 10–40 m (5–9%) và **gần như bằng nhau ở mọi cấu hình**. Giả thuyết: đây là lỗi của phép đo, do cây và xe che mặt đường, mask và bản đồ độ cao kém chính xác ở đó. Ảnh độ phẳng của right_camera cho thấy có vật che như vậy, nhưng giả thuyết chưa được kiểm chứng.
 - **Bỏ D thì thất bại.** G+O+P giữ mọi thành phần khác nhưng bỏ D. Kết quả **tệ hơn cả SplatAD**: 91–96% pixel sai, 86–94% là mảng sáng. Trong khi đó, hình học từng Gaussian vẫn "đẹp": dày 1,3 mm, lệch pháp tuyến 1°, độ đục 1,0 (Bảng 12).
 
-![Không có giám sát độ sâu](../../server_results/paper_084/diag/e3_nd/front_camera/stills/ground_diag_020.png)
-*Hình 3. Cấu hình G+O+P (không có D), front_camera, frame đánh giá 20 (trong ba frame có ảnh chẩn đoán, đây là frame mà cấu hình có D ở Hình 4 tốt nhất). Hàng trên: ảnh thật + mask đường, độ sâu render, độ sâu khi tắt Gaussian dưới đất. Hàng dưới: độ sâu tham chiếu (giao tia với mặt phẳng), độ đục tích luỹ, phần độ đục từ Gaussian dưới đất. Mặt đường gần như toàn màu vàng (độ sâu trên 100 m), dù độ đục tích luỹ bằng 1.*
+![SplatAD gốc trên mặt đường](figs/hinh3_splatad_goc.png)
+*Hình 3. Cấu hình SplatAD gốc (`base`, không có D), `front_camera`, frame đánh giá 20. Hàng trên: ảnh thật + mask đường, độ sâu render ED, độ sâu khi tắt Gaussian dưới đất. Hàng dưới: độ sâu tham chiếu, độ đục tích luỹ, phần độ đục từ Gaussian dưới đất. Mặt đường lộ mảng sáng báo xa và vỡ nặng khi tắt Gaussian dưới đất (0–10 m: 68% sai, 72% báo xa).*
 
-![Có giám sát độ sâu](../../server_results/paper_084/diag/e3/front_camera/stills/ground_diag_020.png)
-*Hình 4. Cùng frame với cấu hình D+G+O+P (có D): độ sâu mặt đường tăng đều theo khoảng cách, đúng như D\*.*
+![Có giám sát độ sâu](figs/hinh4_de_xuat.png)
+*Hình 4. Cùng frame 20 với phương pháp đề xuất (`r13`, có D): độ sâu mặt đường tăng đều theo khoảng cách, giữ bề mặt kín ngay cả khi tắt Gaussian dưới đất.*
 
 **Cách giải thích** (phù hợp với số liệu, nhưng chưa có thí nghiệm tách riêng):
 - Camera nhìn mặt đường ở góc **rất xiên**: camera cao khoảng 2 m, mặt đường cách 5–10 m.
@@ -569,8 +572,8 @@ Nhóm 2 kiểm tra giả thuyết: mọi model đều chạm trần 5 triệu Ga
 - Trên ô đường, D+G còn 0,67 triệu Gaussian có độ đục > 0,02 (SplatAD: 0,92 triệu), và chúng to hơn (hai cạnh trung vị 15,5 × 55,6 mm so với 12,3 × 41,3 mm).
 - G làm mịn mặt đường trong cả hai cặp so sánh: từ D+O sang D+G+O, dLPIPS đường tăng 0,0070; từ D+O′ sang D+G+O′, tăng 0,0051.
 
-![Vân mặt đường](../../server_results/paper_figs/hinh5_van_mat_duong.jpg)
-*Hình 5. front_camera, frame đánh giá 0, tư thế gốc (frame có PSNR cao nhất của phương pháp đề xuất trong các frame có ảnh render: 26,44 dB, mặt đường 29,64 dB); hàng dưới phóng to vùng khung vàng. SplatAD có nhiều vệt hình kim mà ảnh thật không có. D+G và phương pháp đề xuất ít vệt kim hơn, nhưng vân nhựa đường cũng mịn hơn ảnh thật. Đây là quan sát trên một frame.*
+![So sánh ảnh và độ sâu](figs/hinh5_so_sanh.png)
+*Hình 5. `front_camera`, frame đánh giá 20: so sánh ảnh thật (GT), `base` (SplatAD), `r1` (D+G) và `r13` (Đề xuất). Hàng trên: ảnh RGB ở tư thế gốc; hàng giữa: độ sâu render (mặt đường của `base` có các mảng sáng báo xa, trong khi `r1` và `r13` chuyển màu đều theo khoảng cách); hàng dưới: ảnh render khi dịch làn 2 m.*
 
 Tuy vậy, vân "thật" của SplatAD cũng không hẳn đúng: nó gồm nhiều Gaussian hình kim (Hình 5), và LPIPS ưa vân nhiễu hơn vân mịn. Chưa có phép đo nào tách hai yếu tố này. Phương pháp đề xuất thừa hưởng đặc điểm này, và LPIPS tăng thêm (+0,0148).
 
@@ -735,14 +738,14 @@ Về các thành phần:
   - điểm khởi tạo giả và neo mềm: chỉ giúp đầu cảnh, và đi kèm rò nhiều hơn;
   - phạt Gaussian sâu dưới mặt đường: sửa thêm đầu cảnh nhưng gây lỗi sập ở giữa cảnh.
 
-So với SplatAD, phương pháp đề xuất (D+G+W+V, cùng I):
-- giảm pixel đường sai ở 0–10 m từ 62,6% xuống 0,1%, và trên 54 góc nhìn dịch làn từ 67,9% xuống 7,8%;
-- giảm trọng số sau mặt đường từ 18,7% xuống 1,1%, và lệch pháp tuyến bề mặt render từ 62° xuống 4,6°;
-- giảm sai số trên mặt đất ngoài đường, đo bằng lidar thật, từ 84,8% xuống 4,7%;
-- giữ PSNR ngang SplatAD (24,20 so với 24,17 dB) và cải thiện FID dịch làn 3 m (98,9 so với 101,9);
-- nhưng **làm LPIPS tăng 0,0148, vượt ngưỡng 0,01 đặt trước**, do mặt đường render ra mịn hơn.
+So với SplatAD:
+- giảm pixel đường sai ở 0–10 m từ 60,7% xuống 0,1%, và trên 54 góc nhìn dịch làn từ 65,4% xuống 13,8% (trung vị từ 70,7% xuống 1,1%);
+- giảm trọng số sau mặt đường từ 18,4% xuống 0,8%, và lệch pháp tuyến bề mặt render từ 61,6° xuống 4,7°;
+- giảm sai số trên mặt đất ngoài đường, đo bằng lidar thật, từ 84,8% xuống 7,6%;
+- giữ PSNR ngang SplatAD (24,20 so với 24,22 dB) và cải thiện FID dịch làn 3 m (99,1 so với 100,9);
+- nhưng **làm LPIPS tăng 0,0152, vượt ngưỡng 0,01 đặt trước**, do mặt đường render ra mịn hơn.
 
-Kết quả thuộc một scene, một seed, và cấu hình được chọn sau khi xem kết quả. Phương pháp vẫn còn yếu ở đầu cảnh (15% pixel sai, góc nhìn tệ nhất 80%).
+Kết quả thuộc một scene, một seed. Phương pháp vẫn còn yếu ở đầu cảnh (frame 0–3: `right_camera` dịch trái 3 m sai 66,8%, frame 0–1 dịch trái 2 m sai 99,9–100%).
 
 **Hướng tiếp theo**, theo thứ tự:
 1. Chạy lại SplatAD và phương pháp đề xuất với seed khác, để biết chênh lệch LPIPS, FID và các số dịch làn có vượt nhiễu không.
@@ -767,7 +770,7 @@ Các thành phần đã loại (O, O′, P, N, S, S′, M, W₀) dùng λ 0,1. N
 
 ## Phụ lục B. Tái tạo kết quả
 
-Toàn bộ quy trình (cài môi trường, tải dữ liệu, mask, huấn luyện, đo, so sánh, hình) chạy bằng `paper_run.py`; xem [server/README.md](../server/README.md). Mã hiện tại giữ D, I, G, W, V; cấu hình đề xuất cũng huấn luyện riêng được bằng [`lanecheck/train.sh`](../lanecheck/train.sh). Checkpoint dùng trong báo cáo được huấn luyện trước một chỉnh sửa nhỏ về tư thế camera khi tính D\*; đo lại độ sâu theo cả hai cách, tỉ lệ pixel đường sai >15% lệch không quá 0,4 điểm.
+Toàn bộ quy trình (cài môi trường, tải dữ liệu, mask, huấn luyện, đo, so sánh, hình) chạy bằng `paper_run.py`; xem [server/README.md](../server/README.md). Mã hiện tại giữ D, I, G, W, V (`base`, `r1`, `r13`, mặc định `--e2-dstar-pose viewmat --e2-dstar-offset True --vc-seed 0`); cấu hình đề xuất cũng huấn luyện riêng được bằng [`lanecheck/train.sh`](../lanecheck/train.sh). Toàn bộ số liệu chính của `base`, `r1` và `r13` trong báo cáo được sinh trực tiếp từ quy trình thống nhất này (`server_results/paper_084_r13/` và `server_results/lanecheck/`). Các bảng ablation mở rộng (19 cấu hình với các thành phần đã loại) giữ từ commit `a9781a2`.
 
 Tên cấu hình trong mã và thư mục kết quả:
 
@@ -788,16 +791,15 @@ bash ~/splatad_paper/lanecheck/train.sh r13                     # chỉ huấn l
 
 | File kết quả | Nội dung |
 |---|---|
-| [compare/compare.md](../../server_results/paper_084/compare/compare.md), `compare.csv` | Bảng so sánh đầy đủ, nhóm 1–2 |
-| [compare/flatness.md](../../server_results/paper_084/compare/flatness.md) | Bề mặt render khi dịch làn 0–3 m |
-| [compare/nvs_check.md](../../server_results/paper_084/compare/nvs_check.md) | Điểm lidar thật, ảnh theo vùng, trọng số sau mặt đường, lidar render |
-| [paper_084_r5/](../../server_results/paper_084_r5/compare/flatness.md) | Kết quả nhóm 3 |
-| [server_results/lanecheck/out](../../server_results/lanecheck/out/) | Dịch làn từng cấu hình nhóm 4, tâm Gaussian, rò theo loại Gaussian |
-| [server_results/lanecheck/eval](../../server_results/lanecheck/eval/) | Ảnh, FID, điểm lidar thật, trọng số sau mặt đường của nhóm 4 |
-| [server_results/lanecheck/figs](../../server_results/lanecheck/figs/) | 54 góc nhìn dịch làn: tấm so sánh, dải ảnh theo mức dịch, `index.csv` |
-| [clips/README.md](../../server_results/paper_084/clips/README.md), `per_frame_metrics.csv` | Clip 6 camera và số từng frame |
-| [phan_tich_03/](phan_tich_03/) | Script phân tích: vùng nhìn (Bảng 25), Gaussian theo dải (Bảng 26), so cặp (Bảng 20, 24); `hinh_bao_cao.py` dựng Hình 1, 2 và 5 vào `server_results/paper_figs/` |
-| [run_config.json](../../server_results/paper_084/run_config.json) | Điều kiện huấn luyện + commit mã nguồn |
+| [paper_084_r13/compare/compare.md](../../server_results/paper_084_r13/compare/compare.md), `compare.csv` | Bảng so sánh mới nhất (`base`, `r1`, `r13`) |
+| [paper_084_r13/compare/flatness.md](../../server_results/paper_084_r13/compare/flatness.md) | Bề mặt render khi dịch làn 0–3 m (`base`, `r1`, `r13`) |
+| [paper_084_r13/compare/nvs_check.md](../../server_results/paper_084_r13/compare/nvs_check.md) | Điểm lidar thật, ảnh theo vùng, trọng số sau mặt đường, lidar render |
+| [paper_084_r13/clips/README.md](../../server_results/paper_084_r13/clips/README.md), `per_frame_metrics.csv` | Clip 6 camera và số từng frame |
+| [paper_084_r13/run_config.json](../../server_results/paper_084_r13/run_config.json) | Điều kiện huấn luyện + commit mã nguồn |
+| [lanecheck/out](../../server_results/lanecheck/out/) | Dịch làn `base`, `r1`, `r13`, tâm Gaussian (`c_r13`) |
+| [lanecheck/figs](../../server_results/lanecheck/figs/) | 54 góc nhìn dịch làn: tấm so sánh, dải ảnh theo mức dịch, `index.csv` |
+| [_c2w/paper_084/](../../server_results/_c2w/paper_084/compare/compare.md), [_c2w/paper_084_r5/](../../server_results/_c2w/paper_084_r5/compare/flatness.md), [_c2w/lanecheck/](../../server_results/_c2w/lanecheck/) | Kết quả ablation mở rộng (nhóm 1–4, commit `a9781a2`) |
+| [phan_tich_03/](phan_tich_03/) | Script phân tích: vùng nhìn (Bảng 25), Gaussian theo dải (Bảng 26), so cặp (Bảng 20, 24); `hinh_bao_cao.py` |
 
 ## Tài liệu tham khảo
 

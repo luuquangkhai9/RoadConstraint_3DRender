@@ -61,7 +61,7 @@ Notebook **được sinh tự động** bằng `road_geometry/notebooks/build_r1
 **Thời gian.** Các con số dưới đây là ước tính từ các lần chạy E2/E3 trước trên Kaggle; r13 **chưa được chạy thử trên Kaggle**.
 - Cài môi trường mất 30–45 phút mỗi phiên (môi trường nằm ở `/tmp`).
 - `MODE = "paper"` (30001 bước, tối đa 5 triệu Gaussian, như bài báo và như số trong báo cáo) **không xong trong một phiên 12 giờ**. Train tự dừng trước hạn, giữ lại `POST_H` giờ cho phần đo. Checkpoint được lưu mỗi 2000 bước.
-- **Chạy tiếp:** *Add Input* = output của phiên trước (Notebook Output), rồi chạy lại notebook. Run nào đã xong thì bỏ qua, run dở train tiếp, phần đo đã có thì không làm lại.
+- **Chạy tiếp:** *Add Input* = output của **mọi** phiên trước (Notebook Output; mỗi output chỉ giữ checkpoint của phiên đó), rồi chạy lại notebook. Run nào đã xong thì bỏ qua, run dở train tiếp, phần đo đã có thì không làm lại.
 - `MODE = "10k"` (10001 bước, tối đa 3 triệu Gaussian) rẻ hơn khoảng 3 lần. Base và r13 vẫn so sánh công bằng với nhau, nhưng **không đặt cạnh số của báo cáo** được.
 - T4 chỉ có 15 GB VRAM. Nếu hết VRAM ở 5 triệu Gaussian, giảm `CAP` (ví dụ 4 000 000) và ghi rõ khi báo cáo.
 
@@ -185,7 +185,11 @@ if subprocess.run([f"{ENV}/bin/python", "-c", CHECK], cwd="/tmp", capture_output
     !cd /kaggle/working/splatad && BUILD_NO_CUDA=1 {ENV}/bin/pip install -q --no-build-isolation -e .
     !git clone -q https://github.com/georghess/neurad-studio.git /kaggle/working/neurad-studio
     !cd /kaggle/working/neurad-studio && git checkout -q {NEURAD_REV}
-    import tomllib
+    try:
+        import tomllib                       # Python >= 3.11
+    except ModuleNotFoundError:              # ảnh Kaggle cũ (Python 3.10)
+        !{PY} -m pip install -q tomli
+        import tomli as tomllib
     deps = tomllib.load(open("/kaggle/working/neurad-studio/pyproject.toml", "rb"))["project"]["dependencies"]
     keep = [d for d in deps if re.split(r"[<>=!~@\[; ]", d, maxsplit=1)[0].strip().lower() not in {"torch", "torchvision", "gsplat"}]
     open("/tmp/neurad_req.txt", "w").write("\n".join(keep) + "\n")
@@ -286,7 +290,7 @@ for run in RUNS:
     lc = latest_ckpt(run)
     print(run, "->", f"bước {lc[0]}/{ITERS}: {lc[2]}" if lc else "KHÔNG có checkpoint (xem log)")
     if lc and lc[0] < ITERS - 1:
-        print("   CHƯA XONG -> Save Version, rồi chạy lại notebook với output phiên này làm Input")
+        print("   CHƯA XONG -> Save Version, rồi chạy lại notebook với output phiên này (và mọi phiên trước) làm Input")
 for log in logs:
     txt = open(log, errors="ignore").read()
     if "out of memory" in txt.lower():

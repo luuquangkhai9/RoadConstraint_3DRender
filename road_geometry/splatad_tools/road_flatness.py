@@ -379,7 +379,7 @@ def main():
     r.add_argument("--dmax", type=float, default=30.0)
     r.add_argument("--max-frames", type=int, default=0)
     r.add_argument("--dstar-pose", choices=["viewmat", "c2w"], default="viewmat",
-                    help="Pose tính D*: viewmat gsplat đã render (mặc định) / c2w dataset (cách đo trước 12/2026)")
+                    help="Pose tính D*: viewmat gsplat đã render (mặc định) / c2w dataset")
     r.add_argument("--frame-step", type=int, default=1)
     r.add_argument("--px-per-frame", type=int, default=20000, help="Số pixel giữ lại mỗi frame để gộp phân vị")
     r.add_argument("--dz-range", type=float, default=20.0, help="Thang màu dz (cm)")

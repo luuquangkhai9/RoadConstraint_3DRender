@@ -1,7 +1,5 @@
 # Ràng buộc độ sâu và hình học mặt đường cho SplatAD
 
-Phase 3 – 3D Neural Rendering. Dữ liệu: PandaSet, scene 084.
-
 SplatAD render ảnh camera rất giống ảnh thật, nhưng độ sâu của mặt đường gần xe lại sai nặng: tia camera đi xuyên qua mặt đường, và màu đường lấy từ các Gaussian nằm dưới đất hoặc ở rất xa. Dự án này thêm cho SplatAD một bộ ràng buộc mặt đường. Kiến trúc, cách render và định dạng checkpoint giữ nguyên. Bộ ràng buộc gồm năm thành phần:
 
 | Ký hiệu | Thành phần |
@@ -20,17 +18,17 @@ SplatAD render ảnh camera rất giống ảnh thật, nhưng độ sâu của 
 
 | Chỉ số | SplatAD | Đề xuất |
 |---|---|---|
-| Pixel đường sai độ sâu >15%, 0–10 m, tư thế camera thật | 62,6% | **0,1%** |
-| Pixel đường sai độ sâu >15%, 54 góc nhìn dịch làn 0 đến ±3 m | 67,9% | **7,8%** |
-| Điểm lidar thật trên mặt đường, 1–10 m, sai >15% | 65,3% | **0,1%** |
-| Lệch pháp tuyến bề mặt render, trung vị | 62,2° | **4,6°** |
-| PSNR / PSNR vùng đường (dB) | 24,17 / 28,18 | **24,20 / 28,51** |
-| LPIPS | **0,262** | 0,277 |
+| Pixel đường sai độ sâu >15%, 0–10 m, tư thế camera thật | 60,7% | **0,1%** |
+| Pixel đường sai độ sâu >15%, 54 góc nhìn dịch làn 0 đến ±3 m (trung bình / trung vị) | 65,4% / 70,7% | **13,8% / 1,1%** |
+| Điểm lidar thật trên mặt đường, 1–10 m, sai >15% | 64,4% | **0,1%** |
+| Lệch pháp tuyến bề mặt render, trung vị | 61,6° | **4,7°** |
+| PSNR / PSNR vùng đường (dB) | **24,22** / 28,33 | 24,20 / **28,45** |
+| LPIPS | **0,2615** | 0,2767 |
 
 **Giới hạn:**
-- LPIPS tăng 0,0148, vượt ngưỡng 0,01 đặt trước khi chạy, vì mặt đường render ra mịn hơn ảnh thật.
+- LPIPS tăng 0,0152, vượt ngưỡng 0,01 đặt trước khi chạy, vì mặt đường render ra mịn hơn ảnh thật.
 - Mọi kết quả thuộc một scene và một seed.
-- Cấu hình cuối được chọn sau khi đã xem kết quả trên chính tập đánh giá.
+- Trên đoạn đầu cảnh (frame 0–3), góc nhìn dịch làn ở `right_camera` vẫn còn lỗi báo gần.
 
 Chi tiết ở mục 8 của báo cáo.
 
@@ -63,7 +61,7 @@ Thư mục kết quả và lệnh dùng tên run. Bảng đầy đủ cho mọi 
 | `r1` | D+G (có I) |
 | `r13` | **Đề xuất** D+G+W+V (có I) |
 
-Mã hiện tại chỉ còn các thành phần D, I, G, W, V. Các biến thể đã loại trong ablation (điểm khởi tạo giả, neo mềm, miễn phạt độ đục, phạt Gaussian sâu, MCMC dài hơn) chỉ còn ở commit `a9781a2`. Kết quả của chúng vẫn nằm trong `server_results/paper_084*/`.
+Mã hiện tại chỉ còn các thành phần D, I, G, W, V (`server_results/paper_084_r13/` và `server_results/lanecheck/`). Các biến thể đã loại trong ablation (điểm khởi tạo giả, neo mềm, miễn phạt độ đục, phạt Gaussian sâu, MCMC dài hơn) chỉ còn ở commit `a9781a2`.
 
 ## Chạy lại
 
@@ -107,7 +105,7 @@ Cần thấy:
 
 Train tự dừng trước hạn phiên, giữ lại `POST_H` giờ để đo. Checkpoint được lưu mỗi 2000 bước. Hết VRAM thì giảm `CAP` (ví dụ 4 000 000) và ghi rõ khi báo cáo.
 
-**4. Chạy tiếp ở phiên sau.** Mở lại notebook, *Add Input* → *Notebook Output* của phiên trước, rồi *Save & Run All* lần nữa:
+**4. Chạy tiếp ở phiên sau.** Mở lại notebook, *Add Input* → *Notebook Output* của **mọi** phiên trước (mỗi output chỉ giữ checkpoint của phiên đó), rồi *Save & Run All* lần nữa:
 - run đã xong thì bỏ qua;
 - run dở train tiếp từ checkpoint mới nhất;
 - phần đo đã có thì không làm lại.
@@ -184,7 +182,7 @@ Mỗi run mất khoảng 1 giờ trên GPU rảnh (108 phút cho mô hình đề
 ```bash
 bash ~/splatad_paper/lanecheck/train.sh r13     # bỏ qua nếu đã train r13 bằng paper_run.py
 cp ~/splatad_paper/work/paper_084_r13/logs/r13/road_prior.npz ~/splatad_paper/lanecheck/
-bash ~/splatad_paper/lanecheck/lc.sh all        # độ sâu khi dịch làn: base, r1, r13
+bash ~/splatad_paper/lanecheck/lc.sh all        # độ sâu khi dịch làn: base, r1, r13 (model nào có checkpoint)
 bash ~/splatad_paper/lanecheck/lc.sh c          # tâm hạt trung bình trên tia
 bash ~/splatad_paper/lanecheck/lc.sh fig        # bộ ảnh báo cáo
 ```
@@ -246,9 +244,7 @@ Cờ của từng thành phần, theo `lanecheck/train.sh` (siêu tham số đ�
 
 Lưu ý:
 - `--vc-margin 0.05` là ngưỡng một phía 1,05·D\*, không phải lề ảnh.
-- Mặc định của mã tính D\* theo đúng camera gsplat đã render (`--e2-dstar-pose viewmat`), trên bản đồ đã nâng cho khớp lidar mặt đường (`--e2-dstar-offset True`), và lấy độ dịch camera ảo từ RNG riêng (`--vc-seed 0`).
-- Checkpoint r1, r13 trong báo cáo được train trước ba thay đổi này. Muốn tái lập đúng hành vi cũ thì thêm `--e2-dstar-pose c2w --e2-dstar-offset False --vc-seed -1`.
-- Mới đo ảnh hưởng của việc đổi pose: đo lại cùng checkpoint theo hai cách lấy pose, Bad₁₅ lệch ≤ 0,4 điểm (báo cáo, Phụ lục B). Ảnh hưởng của bản đồ nâng và RNG riêng chưa đo, vì phải train lại mới biết.
+- Mặc định của mã tính D\* theo đúng camera gsplat đã render (`--e2-dstar-pose viewmat`), trên bản đồ đã nâng cho khớp lidar mặt đường (`--e2-dstar-offset True`), và lấy độ dịch camera ảo từ RNG riêng (`--vc-seed 0`). Kết quả của `base`, `r1`, `r13` trong báo cáo được train trực tiếp theo cấu hình thống nhất này (`server_results/paper_084_r13/` và `server_results/lanecheck/`).
 
 ## Mã chính: `road_geometry/splatad_tools/`
 
@@ -285,5 +281,5 @@ Hai notebook Kaggle của đề tài: [03](road_geometry/notebooks/03_splatad_de
   - chạy thử với cấu hình nhỏ để dò lỗi;
   - không còn lỗi thì đổi sang `False` → *Save Version → Save & Run All*.
 - Môi trường Python 3.10 + CUDA 11.8 được tạo trong `/tmp`, nên phải cài lại mỗi phiên (khoảng 30–45 phút với notebook 05, vì build gsplat/splatad từ mã nguồn; ước tính, chưa đo).
-- Checkpoint được lưu vào `/kaggle/working` mỗi 2000 bước. Muốn chạy tiếp: thêm output cũ làm Input (notebook 05 tự tìm; notebook 03/04 điền `RESUME_FROM`).
+- Checkpoint được lưu vào `/kaggle/working` mỗi 2000 bước. Muốn chạy tiếp: thêm output cũ làm Input. Notebook 05 tự tìm (thêm output của mọi phiên trước); notebook 01/02 điền `RESUME_FROM`; notebook 03/04 không train, chỉ đọc checkpoint có sẵn.
 - Nhãn PandaSet là file pickle, có thể chạy mã tuỳ ý khi đọc. Nên chạy `pandaset_tools.py stats` trên Kaggle, không chạy trên máy cá nhân.

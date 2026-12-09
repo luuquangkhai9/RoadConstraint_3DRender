@@ -8,7 +8,7 @@
 #   3. road_flatness.py, dịch 0/1/2/3 m -> diag/<m>/flat/ : độ cao lệch, lệch pháp tuyến bề mặt render (như step_flat)
 #   (PSNR/LPIPS/FID và nvs_check đã đo bằng ev.sh: lấy từ eval/<m>/, nếu chưa có thì báo chạy ev.sh trước)
 # Rồi bảng so sánh với base, r1 (kết quả paper_run.py ở work/paper_084_r13/diag) -> diag/compare/:
-#   compare.md (e2_compare.py), flatness.md, nvs_check.md, gaussian_theo_dai.txt (Bảng 16)
+#   compare.md (e2_compare.py), flatness.md, nvs_check.md, gaussian_theo_dai.txt (Bảng 26)
 # Kéo về: powershell -ExecutionPolicy Bypass -File road_geometry\lanecheck\lanecheck.ps1 -Pull   (không kéo video / ảnh tĩnh lớn)
 cd ~/splatad_paper/lanecheck || { echo ">>> LỖI: chưa có ~/splatad_paper/lanecheck"; exit 1; }
 source ./common.sh
@@ -79,7 +79,7 @@ step "bảng flatness.md" diag/compare/log_flat_table.txt \
   "$TPY" road_flatness.py table "${FLAT[@]}" --out diag/compare/flatness.md
 step "bảng nvs_check.md" diag/compare/log_nvs_table.txt \
   "$TPY" nvs_check.py table "${NVS[@]}" --out diag/compare/nvs_check.md
-if step "Gaussian theo dải (Bảng 16)" diag/compare/log_gauss.txt "$PY" -u gauss_strips.py --prior "$PRIOR" "${CK[@]}"; then
+if step "Gaussian theo dải (Bảng 26)" diag/compare/log_gauss.txt "$PY" -u gauss_strips.py --prior "$PRIOR" "${CK[@]}"; then
   cp diag/compare/log_gauss.txt diag/compare/gaussian_theo_dai.txt; fi
 
 echo

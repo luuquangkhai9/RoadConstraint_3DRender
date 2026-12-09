@@ -30,8 +30,7 @@ r13 xem lanecheck/train.sh hoặc server/paper_run.py:
 
 Checkpoint ra có định dạng y hệt SplatAD gốc -> render_eval.py, render_depth.py, ground_probe.py nạp được bình thường.
 D* (camera thật và camera ảo) tính từ đúng camera gsplat đã render (viewmat) trên bản đồ đã nâng; camera ảo lấy độ dịch
-từ RNG riêng. Checkpoint r1, r13 đã train dùng hành vi cũ, tái lập bằng --e2-dstar-pose c2w --e2-dstar-offset False
---vc-seed -1 (Bad15 lệch <= 0,4 điểm, server_results/lanecheck/out/vm_*). Giới hạn: bỏ qua rolling shutter.
+từ RNG riêng. Giới hạn: bỏ qua rolling shutter.
 """
 import argparse
 import json
@@ -213,7 +212,7 @@ class E2:
         self.vc_ok = 0            # số lần camera ảo chạy được (tổng)
         self.vc_fail_total = 0    # số lần camera ảo lỗi (tổng)
         # RNG riêng cho camera ảo (--vc-seed >= 0): không tiêu số ngẫu nhiên của RNG chung (chọn ảnh train, nhiễu MCMC),
-        # để run có và không có camera ảo chỉ khác nhau đúng ở loss VC. -1 = dùng RNG chung như r13 đã train.
+        # để run có và không có camera ảo chỉ khác nhau đúng ở loss VC. -1 = dùng RNG chung.
         seed = int(cfg.vc_seed)
         self.vc_gen = torch.Generator().manual_seed(seed) if seed >= 0 else None
         self.frame_gap = None     # world_frame_gap đo ở bước train đầu tiên (--e2-dstar-pose viewmat)
@@ -241,7 +240,7 @@ class E2:
     def dstar_map(self, device=None):
         """Bản đồ độ cao để tính D* (camera thật và camera ảo). Mặc định (--e2-dstar-offset True) và khi đã có RoadPrior:
         bản đồ RoadPrior (đã nâng cho khớp lidar mặt đường), cùng bề mặt với loss hình học. Chưa có RoadPrior (lúc bỏ
-        phiếu ô đường, hoặc run chỉ bật loss độ sâu) hoặc --e2-dstar-offset False (r1, r13 đã train): GroundPrior.hm
+        phiếu ô đường, hoặc run chỉ bật loss độ sâu) hoặc --e2-dstar-offset False: GroundPrior.hm
         (phân vị 10%, thấp hơn lidar mặt đường ~1,2 cm)."""
         if self.cfg.dstar_offset and self.road is not None:
             if device is not None and self.road.device != device:
@@ -735,7 +734,7 @@ def install(cfg):
         cam.metadata["cam_idx"] = i
         vel = cam.metadata.get("velocities")
         lat = vc_lateral(cam.camera_to_worlds[0].float(), vel[0] if vel is not None else None)
-        g = e2.vc_gen            # RNG riêng (mặc định --vc-seed 0), không đụng RNG train; None = RNG chung (r13 đã train)
+        g = e2.vc_gen            # RNG riêng (mặc định --vc-seed 0), không đụng RNG train; None = RNG chung
         mag = cfg.vc_min + (cfg.vc_max - cfg.vc_min) * float(torch.rand((), generator=g))
         sh = mag if float(torch.rand((), generator=g)) < 0.5 else -mag
         cam.camera_to_worlds[..., :3, 3] += sh * lat.to(cam.camera_to_worlds.dtype)
@@ -864,10 +863,10 @@ def parse(argv):
     ap.add_argument("--e2-init-margin", dest="init_margin", type=float, default=0.5)
     ap.add_argument("--e2-dstar-pose", dest="dstar_pose", choices=["c2w", "viewmat"], default="viewmat",
                     help="Pose để tính D* camera thật: viewmat gsplat thật sự render (mặc định, khớp camera ảo) / "
-                         "c2w dataset (r1, r13 đã train)")
+                         "c2w dataset")
     ap.add_argument("--e2-dstar-offset", dest="dstar_offset", type=b, default=True,
                     help="D* (camera thật + ảo) dùng bản đồ đã nâng cho khớp lidar mặt đường (mặc định). False = bản đồ "
-                         "chưa nâng như r1, r13 đã train. Chỉ có tác dụng khi có RoadPrior (--e3-* hoặc --vc)")
+                         "chưa nâng. Chỉ có tác dụng khi có RoadPrior (--e3-* hoặc --vc)")
     ap.add_argument("--e2-cell", dest="cell", type=float, default=0.5)
     ap.add_argument("--e2-log-every", dest="log_every", type=int, default=500)
     ap.add_argument("--e2-out", dest="out", default=None, help="Thư mục ghi e2_config.json + e2_log.jsonl + road_prior.npz")
@@ -894,7 +893,7 @@ def parse(argv):
     ap.add_argument("--vc-dmax", dest="vc_dmax", type=float, default=30.0, help="chỉ giám sát pixel có D* ≤ (m)")
     ap.add_argument("--vc-acc", dest="vc_acc", type=float, default=0.05, help="bỏ pixel có độ đục tích luỹ < mức này")
     ap.add_argument("--vc-seed", dest="vc_seed", type=int, default=0,
-                    help="Seed RNG riêng cho độ dịch camera ảo (mặc định 0); -1 = RNG chung như r13 đã train "
+                    help="Seed RNG riêng cho độ dịch camera ảo (mặc định 0); -1 = RNG chung "
                          "(làm đổi chuỗi ngẫu nhiên của cả lần train)")
     ap.add_argument("--vc-max-fail-frac", dest="vc_max_fail_frac", type=float, default=0.05,
                     help="Dừng train nếu trong một khoảng log (--e2-log-every bước) quá tỉ lệ này số lần render camera ảo bị lỗi")

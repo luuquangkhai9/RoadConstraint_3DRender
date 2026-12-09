@@ -2,7 +2,7 @@ r"""Dựng bảng so sánh base / r1 / model mới TRÊN MÁY (không cần serv
 
     python road_geometry\lanecheck\cmp_local.py r13
 
-base, r1: server_results\paper_084_r13\diag\<m> (paper_run.py, mã hiện tại) nếu đã kéo về, không thì
+base, r1: mỗi model lấy ở server_results\paper_084_r13\diag\<m> (paper_run.py, mã hiện tại) nếu có, không thì
 server_results\paper_084\diag\<m> (lần chạy cũ, số trong docs/03_rang_buoc_do_sau_hinh_hoc_mat_duong_splatad.md).
 Model mới: server_results\lanecheck\diag\<m> (diag.sh + lanecheck.ps1 -Pull).
 Ra: server_results\lanecheck\diag\compare_full\ : compare.md (e2_compare), flatness.md, nvs_check.md.
@@ -15,15 +15,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]   # thư mục gốc repo (chứa server_results/)
 T = ROOT / "road_geometry" / "splatad_tools"
-OLD = next((p for p in (ROOT / "server_results" / "paper_084_r13", ROOT / "server_results" / "paper_084")
-            if (p / "diag" / "base" / "summary.csv").exists()), ROOT / "server_results" / "paper_084")
+OLDS = [ROOT / "server_results" / "paper_084_r13", ROOT / "server_results" / "paper_084"]   # mới trước, cũ sau
 NEW = ROOT / "server_results" / "lanecheck" / "diag"
 OUT = NEW / "compare_full"
 env = dict(os.environ, PYTHONIOENCODING="utf-8")
 
 new = sys.argv[1:] or ["r13"]
-dirs = {"base": OLD / "diag" / "base", "r1": OLD / "diag" / "r1"}
-logs = {"r1": OLD / "logs" / "r1" / "e2_log.jsonl"}
+dirs, logs = {}, {}
+for m in ("base", "r1"):      # mỗi model lấy từ nguồn đầu tiên có kết quả (paper_run mặc định không train r1)
+    src = next((p for p in OLDS if (p / "diag" / m / "summary.csv").exists()), None)
+    if src is None:
+        print(f"Không thấy diag/{m}/summary.csv trong {', '.join(str(p) for p in OLDS)}: bảng không có {m}")
+        continue
+    print(f"{m}: {src / 'diag' / m}")
+    dirs[m] = src / "diag" / m
+    logs[m] = src / "logs" / m / "e2_log.jsonl"
 for m in new:
     d = NEW / m
     if not (d / "summary.csv").exists():

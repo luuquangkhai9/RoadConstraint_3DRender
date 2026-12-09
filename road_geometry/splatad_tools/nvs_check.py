@@ -439,7 +439,7 @@ def main():
     r.add_argument("--ds", type=int, default=2)
     r.add_argument("--max-frames", type=int, default=0)
     r.add_argument("--dstar-pose", choices=["viewmat", "c2w"], default="viewmat",
-                    help="Pose tính D*: viewmat gsplat đã render (mặc định) / c2w dataset (cách đo trước 12/2026)")
+                    help="Pose tính D*: viewmat gsplat đã render (mặc định) / c2w dataset")
     r.add_argument("--data-root", type=Path, default=None)
     t = sub.add_parser("table")
     t.add_argument("--run", action="append", required=True, help="tên=thư mục diag/<model>")
