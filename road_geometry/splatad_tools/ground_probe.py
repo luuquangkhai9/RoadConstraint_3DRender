@@ -1,5 +1,5 @@
-"""BƯỚC 0 của đề xuất cải tiến (docs/02_de_xuat_cai_tien_splatad_mat_duong.md): chẩn đoán lỗi độ sâu mặt đường gần xe
-trên một checkpoint SplatAD đã train, KHÔNG train lại.
+"""Chẩn đoán lỗi độ sâu mặt đường gần xe trên một checkpoint SplatAD đã train, KHÔNG train lại (docs/03 mục 3).
+Các hàm bản đồ độ cao / D* ở đây cũng là lõi của splatad_e2.py (train) và các công cụ đo.
 
 Ba câu hỏi:
   1. Có bao nhiêu Gaussian tĩnh nằm DƯỚI mặt đường (nguyên nhân B': 300k `close_points` ngẫu nhiên lúc khởi tạo,

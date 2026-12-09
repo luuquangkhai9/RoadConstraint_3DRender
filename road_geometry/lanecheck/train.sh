@@ -5,14 +5,12 @@
 # Thành phần r13: (1) loss độ sâu D* + (2) bỏ init dưới đất + (3) loss dẹt, pháp tuyến 0,1 + (4a) loss độ rộng 0,1
 # (trục lớn ≤ 10 cm, dải mặt đường + hạt dưới đất) + (4b) camera ảo 0,1 (dịch ngang ±0,5-2 m, chỉ phạt độ sâu XA hơn).
 # base (SplatAD gốc) và r1 (= (1)+(2)+(3)) train bằng server/paper_run.py.
-# Mã: road_geometry/splatad_tools, đẩy vào ~/splatad_paper/lanecheck bằng lanecheck.ps1. Kết quả: ~/splatad_paper/work/paper_084_r6
+# Mã: road_geometry/splatad_tools, đẩy vào ~/splatad_paper/lanecheck bằng lanecheck.ps1.
+# Kết quả: ~/splatad_paper/work/paper_084_r13 (cùng thư mục, cùng tên thí nghiệm với paper_run.py: hai cách train chung
+# checkpoint, cái nào chạy sau thì train tiếp hoặc bỏ qua).
 # Chọn GPU: tự lấy GPU trống nhất, hoặc đặt trước: CUDA_VISIBLE_DEVICES=2 bash train.sh r13
 cd ~/splatad_paper/lanecheck || { echo ">>> LỖI: chưa có ~/splatad_paper/lanecheck"; exit 1; }
-R=~/splatad_paper
-PY=$R/envs/splatad/bin/python
-export CUDA_HOME=$R/envs/splatad
-export PATH=$CUDA_HOME/bin:$PATH
-unset NVCC_PREPEND_FLAGS
+source ./common.sh
 
 run=$1; mode=$2
 R1="--e2-depth-loss True --e2-drop-ug-init True --e3-flat 0.1 --e3-normal 0.1 --e3-band 0.3 --e3-floor 0.003"
@@ -20,17 +18,16 @@ EXT="--e3-extent 0.1 --e3-extent-max 0.10"
 VC="--vc 0.1 --vc-min 0.5 --vc-max 2.0 --vc-margin 0.05 --vc-down 4 --vc-every 1"
 case "$run" in
   r13) FLAGS="$R1 $EXT $VC" ;;
-  *)  sed -n 2,9p "$0"; exit 1 ;;
+  *)  sed -n 2,11p "$0"; exit 1 ;;
 esac
 if [ "$mode" = "quick" ]; then
-  ITERS=1001; TAG="-paper-quick"; WORK=$R/work/paper_084_r6_quick
+  ITERS=1001; TAG="-paper-quick"; WORK=${WORK}_quick
   E2="--e2-lambda 0.1 --e2-start 100 --e2-ramp 100 --e2-dmax 40"; EXTRA="--pipeline.model.resolution-schedule 100"
 else
-  ITERS=30001; TAG="-paper"; WORK=$R/work/paper_084_r6
+  ITERS=30001; TAG="-paper"
   E2="--e2-lambda 0.1 --e2-start 1000 --e2-ramp 1000 --e2-dmax 40"; EXTRA=""
 fi
-MASKS=$R/work/paper_084_r5/road_masks_084.npz
-[ -f "$MASKS" ] || { echo ">>> LỖI: thiếu $MASKS"; exit 1; }
+need_masks
 mkdir -p "$WORK/logs/$run"
 EXP=pandaset-084-$run$TAG
 LAST=$(ls -d "$WORK"/splatad_outputs/"$EXP"/splatad/*/nerfstudio_models 2>/dev/null | tail -1)
@@ -41,13 +38,7 @@ if [ -n "$LAST" ] && ls "$LAST"/step-*.ckpt >/dev/null 2>&1; then
   RESUME="--load-dir $LAST"; echo ">>> Train tiếp $run từ bước $STEP"
 fi
 
-if [ -z "$CUDA_VISIBLE_DEVICES" ]; then
-  CUDA_VISIBLE_DEVICES=$(nvidia-smi --query-gpu=index,memory.free --format=csv,noheader,nounits \
-                         | sort -t, -k2 -nr | head -1 | cut -d, -f1 | tr -d ' ')
-fi
-export CUDA_VISIBLE_DEVICES
-export TORCH_CUDA_ARCH_LIST=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader -i "$CUDA_VISIBLE_DEVICES")
-echo ">>> GPU $CUDA_VISIBLE_DEVICES (còn trống $(nvidia-smi --query-gpu=memory.free --format=csv,noheader -i "$CUDA_VISIBLE_DEVICES"))"
+pick_gpu
 
 LOG=$WORK/logs/train_$run.log
 echo ">>> BẮT ĐẦU train $run$TAG, $ITERS bước ($(date +%H:%M)). Log đầy đủ: $LOG"

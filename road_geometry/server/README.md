@@ -16,7 +16,7 @@ Train mọi run trên server theo cùng một điều kiện, để so sánh cô
 | `r1` | Ablation: `r13` bỏ loss độ rộng và camera ảo |
 | `<run>_s<seed>` | Run bất kỳ với seed khác (gốc: 42), vd. `base_s43`, `r13_s43` |
 
-Mặc định `run` train `base` + `r13`; `--runs all` = `base r1 r13`. `r13` cũng train được riêng bằng [`lanecheck/train.sh`](../lanecheck/train.sh). Các biến thể cũ (`e2`, `e3`, `e3_nd`, `e2nf`, `r2`–`r5`: điểm giả, neo mềm, miễn phạt độ đục, MCMC dài hơn) đã gỡ khỏi mã; kết quả của chúng vẫn ở `server_results/paper_084*/` và docs/03.
+Mặc định `run` train `base` + `r13`; `--runs all` = `base r1 r13`. `r13` cũng train được riêng bằng [`lanecheck/train.sh`](../lanecheck/train.sh): cùng thư mục `work/paper_084_r13` và cùng tên thí nghiệm, nên hai cách dùng chung checkpoint. Các biến thể cũ (`e2`, `e3`, `e3_nd`, `e2nf`, `r2`–`r5`: điểm giả, neo mềm, miễn phạt độ đục, MCMC dài hơn) đã gỡ khỏi mã; kết quả của chúng vẫn ở `server_results/paper_084*/` và docs/03.
 
 Kết quả ghi vào `~/splatad_paper/work/paper_084_r13/`, không đè các thư mục `paper_084*` cũ. Mask đường dùng lại đúng file đã dùng cho `r1`, `r13` (`assets/road_masks_084.npz`, kiểm tra sha256).
 
@@ -26,7 +26,7 @@ Kết quả ghi vào `~/splatad_paper/work/paper_084_r13/`, không đè các th�
 
 | File | Chạy ở | Việc |
 |---|---|---|
-| `push_to_server.ps1` | Máy bạn (PowerShell) | Đóng gói `splatad_tools/` + `server/`, gửi qua `ssh bcse-kit` (bạn gõ mật khẩu), giải nén vào `~/splatad_paper` |
+| `push_to_server.ps1` | Máy bạn (PowerShell) | Đóng gói `splatad_tools/` + `server/` + `assets/`, gửi qua `ssh bcse-kit` (bạn gõ mật khẩu), giải nén vào `~/splatad_paper` |
 | `setup_env.sh` | Server | Cài micromamba + 2 môi trường (không cần sudo), biên dịch và kiểm tra kernel SplatAD |
 | `check_splatad.py` | Server (`setup_env.sh` gọi) | Kiểm tra kernel camera, import pandaset/zod, method `splatad` |
 | `paper_run.py` | Server (`python3` hệ thống) | Tải dữ liệu 084 → mask đường → train các run → đo mặt đường → PSNR/SSIM/LPIPS/FID → lidar, phép đo bổ sung → `compare.md` → hình + video |

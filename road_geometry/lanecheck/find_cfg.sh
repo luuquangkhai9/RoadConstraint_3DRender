@@ -1,12 +1,13 @@
 #!/bin/bash
 # In đường dẫn config.yml dùng được cho run $1 (checkpoint bước 30000), hoặc không in gì.
-# 1) thư mục train gốc; 2) bản sao lưu ckpt_backup (dựng lại cây thư mục kiểu nerfstudio bằng symlink).
+# 0) checkpoint đẩy từ máy lên (push_ckpt.py); 1) thư mục train, work/paper_084_r13 (paper_run.py, train.sh) trước
+# các work/paper_084* cũ; 2) bản sao lưu ckpt_backup (dựng lại cây thư mục kiểu nerfstudio).
 run="$1"
 R=~/splatad_paper
-# 0) checkpoint đã đẩy từ máy lên (make_upload.py) hoặc đã dựng ở lần trước
 d0="$R/lanecheck/models/pandaset-084-$run-paper/splatad/backup"
 [ -f "$d0/config.yml" ] && [ -e "$d0/nerfstudio_models/step-000030000.ckpt" ] && { echo "$d0/config.yml"; exit 0; }
-for c in "$R"/work/paper_084*/splatad_outputs/pandaset-084-"$run"-paper/splatad/*/config.yml; do
+for c in "$R"/work/paper_084_r13/splatad_outputs/pandaset-084-"$run"-paper/splatad/*/config.yml \
+         "$R"/work/paper_084*/splatad_outputs/pandaset-084-"$run"-paper/splatad/*/config.yml; do
   [ -f "$c" ] || continue
   [ -f "$(dirname "$c")/nerfstudio_models/step-000030000.ckpt" ] && { echo "$c"; exit 0; }
 done

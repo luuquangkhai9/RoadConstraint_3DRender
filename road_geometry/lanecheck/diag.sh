@@ -7,33 +7,19 @@
 #   2. render_eval.py --with-lidar --no-fid -> diag/<m>/metrics_lidar.json : lidar do model render  (như step_lidar)
 #   3. road_flatness.py, dịch 0/1/2/3 m -> diag/<m>/flat/ : độ cao lệch, lệch pháp tuyến bề mặt render (như step_flat)
 #   (PSNR/LPIPS/FID và nvs_check đã đo bằng ev.sh: lấy từ eval/<m>/, nếu chưa có thì báo chạy ev.sh trước)
-# Rồi bảng so sánh với base, r1 (kết quả cũ ở work/paper_084/diag) -> diag/compare/:
+# Rồi bảng so sánh với base, r1 (kết quả paper_run.py ở work/paper_084_r13/diag) -> diag/compare/:
 #   compare.md (e2_compare.py), flatness.md, nvs_check.md, gaussian_theo_dai.txt (Bảng 16)
 # Kéo về: powershell -ExecutionPolicy Bypass -File road_geometry\lanecheck\lanecheck.ps1 -Pull   (không kéo video / ảnh tĩnh lớn)
 cd ~/splatad_paper/lanecheck || { echo ">>> LỖI: chưa có ~/splatad_paper/lanecheck"; exit 1; }
-R=~/splatad_paper
-PY=$R/envs/splatad/bin/python
-TPY=$R/envs/tools/bin/python; [ -x "$TPY" ] || TPY=$PY
-W=$R/work/paper_084
-export CUDA_HOME=$R/envs/splatad
-export PATH=$CUDA_HOME/bin:$PATH
-unset NVCC_PREPEND_FLAGS
-export PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:256
-PRIOR=$PWD/road_prior.npz
-MASKS=$R/work/paper_084_r5/road_masks_084.npz
+source ./common.sh
+W=$WORK
+TMP=$WORK/eval_tmp
 CAMS="front_camera left_camera right_camera"
-TMP=$R/work/paper_084_r6/eval_tmp
 [ $# -ge 1 ] || { sed -n 2,12p "$0"; exit 1; }
-[ -f "$PRIOR" ] || { echo ">>> LỖI: thiếu $PRIOR"; exit 1; }
+need_prior
 [ -d "$W/diag/base" ] && [ -d "$W/diag/r1" ] || echo ">>> CẢNH BÁO: không thấy $W/diag/base hoặc /r1, bảng so sánh trên server sẽ thiếu base/r1 (dựng đủ trên máy: python road_geometry\lanecheck\cmp_local.py <model>)"
 
-if [ -z "$CUDA_VISIBLE_DEVICES" ]; then
-  CUDA_VISIBLE_DEVICES=$(nvidia-smi --query-gpu=index,memory.free --format=csv,noheader,nounits \
-                         | sort -t, -k2 -nr | head -1 | cut -d, -f1 | tr -d ' ')
-fi
-export CUDA_VISIBLE_DEVICES
-export TORCH_CUDA_ARCH_LIST=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader -i "$CUDA_VISIBLE_DEVICES")
-echo ">>> GPU $CUDA_VISIBLE_DEVICES (còn trống $(nvidia-smi --query-gpu=memory.free --format=csv,noheader -i "$CUDA_VISIBLE_DEVICES"))"
+pick_gpu
 
 fail=0
 step() {   # step <nhãn> <file log> <lệnh...>
@@ -83,7 +69,7 @@ for kv in "${ALL[@]}"; do n=${kv%%=*}; d=${kv#*=}
   [ -f "$d/metrics.json" ] && MET+=(--metrics "$n=$d/metrics.json")
   [ -f "$d/flat/flat.json" ] && FLAT+=(--run "$n=$d/flat")
   [ -f "$d/nvs/nvs.json" ] && NVS+=(--run "$n=$d")
-  lg=$(ls -t $R/work/paper_084*/logs/"$n"/e2_log.jsonl 2>/dev/null | head -1); [ -n "$lg" ] && LOGS+=(--e2log "$n=$lg")
+  lg=$(ls -t "$W"/logs/"$n"/e2_log.jsonl 2>/dev/null | head -1); [ -n "$lg" ] && LOGS+=(--e2log "$n=$lg")
   c=$(bash find_cfg.sh "$n"); [ -n "$c" ] && [ -f "$(dirname "$c")/nerfstudio_models/step-000030000.ckpt" ] \
     && CK+=(--model "$n=$(dirname "$c")/nerfstudio_models/step-000030000.ckpt")
 done

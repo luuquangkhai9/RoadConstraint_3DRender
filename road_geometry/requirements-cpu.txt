@@ -1,0 +1,10 @@
+# Máy KHÔNG có GPU: kiểm chứng mã (tests/run_checks.py), dựng lại bảng / hình báo cáo từ server_results/,
+# thống kê Gaussian từ checkpoint (lanecheck/gauss_strips.py). Python 3.10+.
+#   pip install -r road_geometry/requirements-cpu.txt --extra-index-url https://download.pytorch.org/whl/cpu
+# Train và render cần GPU NVIDIA + môi trường neurad-studio do server/setup_env.sh cài, không dùng file này.
+numpy
+scipy
+torch
+pandas
+matplotlib
+pillow

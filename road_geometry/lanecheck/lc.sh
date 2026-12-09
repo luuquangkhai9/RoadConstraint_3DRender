@@ -16,28 +16,7 @@
 #   bash lc.sh show    in lại các bảng kết quả đã có
 # Tự đặt môi trường CUDA như paper_run.py, tự chọn GPU trống nhất (hoặc theo CUDA_VISIBLE_DEVICES đã đặt sẵn).
 cd ~/splatad_paper/lanecheck || { echo ">>> LỖI: chưa có ~/splatad_paper/lanecheck"; exit 1; }
-R=~/splatad_paper
-PY=$R/envs/splatad/bin/python
-export CUDA_HOME=$R/envs/splatad
-export PATH=$CUDA_HOME/bin:$PATH
-unset NVCC_PREPEND_FLAGS
-
-pick_gpu() {
-  if [ -z "$CUDA_VISIBLE_DEVICES" ]; then
-    CUDA_VISIBLE_DEVICES=$(nvidia-smi --query-gpu=index,memory.free --format=csv,noheader,nounits \
-                           | sort -t, -k2 -nr | head -1 | cut -d, -f1 | tr -d ' ')
-  fi
-  export CUDA_VISIBLE_DEVICES
-  export TORCH_CUDA_ARCH_LIST=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader -i "$CUDA_VISIBLE_DEVICES")
-  local free=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader -i "$CUDA_VISIBLE_DEVICES")
-  echo ">>> GPU $CUDA_VISIBLE_DEVICES (còn trống $free, compute $TORCH_CUDA_ARCH_LIST)"
-}
-
-need_prior() {   # ô đường + bản đồ độ cao của r13 do paper_run.py ghi (không gửi từ máy)
-  [ -f road_prior.npz ] && return 0
-  echo ">>> LỖI: thiếu road_prior.npz. Chép từ run r13 đã train:"
-  echo "    cp ~/splatad_paper/work/paper_084_r13/logs/r13/road_prior.npz ~/splatad_paper/lanecheck/"; exit 1
-}
+source ./common.sh
 
 SCRIPT=lane_depth_check.py
 run_one() {   # run_one <model> <thư mục ra> [tham số thêm]   (script đo: biến SCRIPT)

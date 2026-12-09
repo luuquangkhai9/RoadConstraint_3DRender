@@ -2,13 +2,13 @@ r"""Đẩy 1 checkpoint (config.yml + step-000030000.ckpt) lên server THEO TỪ
 
     python road_geometry\lanecheck\push_ckpt.py server_results\paper_084\ckpt_backup\base base
 
-Thay cho make_upload.py khi gửi một lèo 770 MB hay bị đứt (client_loop: send disconnect).
+Gửi theo từng phần vì gửi một lèo 770 MB hay bị đứt (client_loop: send disconnect).
 - Tar được chia thành các phần ~21 MB. Mỗi phần gửi dạng base64 qua stdin của ssh (host ép TTY nên không dùng được scp),
   server kiểm sha256 của từng phần rồi mới giữ lại.
 - Đứt kết nối: script tự nối lại (anh gõ lại mật khẩu), hỏi server đã có những phần nào và chỉ gửi phần còn thiếu.
   Dừng hẳn rồi chạy lại lệnh cũng tiếp tục được như vậy.
 - Đủ phần: ghép, kiểm sha256 toàn bộ, giải nén vào
-  ~/splatad_paper/lanecheck/models/pandaset-084-<run>-paper/splatad/backup/ (cùng chỗ make_upload.py, find_cfg.sh tìm được).
+  ~/splatad_paper/lanecheck/models/pandaset-084-<run>-paper/splatad/backup/ (find_cfg.sh tìm được).
 Toàn bộ đầu ra của server ghi vào %TEMP%\splatad_lanecheck\push_<run>_log.txt.
 """
 import argparse

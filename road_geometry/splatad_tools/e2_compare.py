@@ -7,7 +7,7 @@
 Mỗi --run trỏ tới thư mục ra của ground_report.py (có summary.csv, summary.json). Mọi lần chạy phải được đo với cùng
 bản đồ độ cao (ground_probe.py --map-split eval: dựng từ lidar EVAL, độc lập với D* mà E2 dùng khi train) và cùng frame.
 
-Ra: compare.md (bảng + kết luận theo tiêu chí thành công ở docs/02), compare.csv, compare_bad_rate.png, e2_training.png.
+Ra: compare.md (bảng + kết luận theo tiêu chí đặt trước, docs/03 mục 5.5), compare.csv, compare_bad_rate.png, e2_training.png.
 """
 import argparse
 import json
@@ -157,8 +157,8 @@ def main():
                                               for lb in labels) + " |")
     L.append("")
 
-    # ---- 5. kết luận theo tiêu chí docs/02
-    L += ["## 5. Kết luận theo tiêu chí thành công (docs/02)", ""]
+    # ---- 5. kết luận theo tiêu chí đặt trước (docs/03 mục 5.5)
+    L += ["## 5. Kết luận theo tiêu chí đặt trước (docs/03 mục 5.5)", ""]
     for lb in labels:
         if lb == base:
             continue

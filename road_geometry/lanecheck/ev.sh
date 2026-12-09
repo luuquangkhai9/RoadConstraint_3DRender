@@ -4,18 +4,11 @@
 #                            + nvs_check.py (PSNR vùng đường / ngoài đường, PSNR dịch làn 0-3 m so với ảnh thật warp, lidar)
 #   bash ev.sh show          in lại PSNR/SSIM/LPIPS đã có
 # Kết quả nhỏ: ~/splatad_paper/lanecheck/eval/<model>/{metrics.json, nvs/nvs.json, log_*.txt}; kéo về bằng lanecheck.ps1 -Pull.
-# Ảnh PNG tạm (vài GB/model) để ở ~/splatad_paper/work/paper_084_r6/eval_tmp và bị xoá sau khi đo xong.
+# Ảnh PNG tạm (vài GB/model) để ở ~/splatad_paper/work/paper_084_r13/eval_tmp và bị xoá sau khi đo xong.
 # Model đã có kết quả thì bỏ qua (xoá eval/<model>/metrics.json hoặc eval/<model>/nvs/nvs.json để đo lại).
 cd ~/splatad_paper/lanecheck || { echo ">>> LỖI: chưa có ~/splatad_paper/lanecheck"; exit 1; }
-R=~/splatad_paper
-PY=$R/envs/splatad/bin/python
-export CUDA_HOME=$R/envs/splatad
-export PATH=$CUDA_HOME/bin:$PATH
-unset NVCC_PREPEND_FLAGS
-export PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:256
-MASKS=$R/work/paper_084_r5/road_masks_084.npz
-PRIOR=$PWD/road_prior.npz
-TMP=$R/work/paper_084_r6/eval_tmp
+source ./common.sh
+TMP=$WORK/eval_tmp
 
 if [ "$1" = "show" ]; then
   for m in eval/*/metrics.json; do [ -f "$m" ] || continue
@@ -23,15 +16,9 @@ if [ "$1" = "show" ]; then
   done; exit 0
 fi
 [ $# -ge 1 ] || { sed -n 2,8p "$0"; exit 1; }
-[ -f "$MASKS" ] && [ -f "$PRIOR" ] || { echo ">>> LỖI: thiếu $MASKS hoặc $PRIOR"; exit 1; }
+need_masks; need_prior
 
-if [ -z "$CUDA_VISIBLE_DEVICES" ]; then
-  CUDA_VISIBLE_DEVICES=$(nvidia-smi --query-gpu=index,memory.free --format=csv,noheader,nounits \
-                         | sort -t, -k2 -nr | head -1 | cut -d, -f1 | tr -d ' ')
-fi
-export CUDA_VISIBLE_DEVICES
-export TORCH_CUDA_ARCH_LIST=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader -i "$CUDA_VISIBLE_DEVICES")
-echo ">>> GPU $CUDA_VISIBLE_DEVICES (còn trống $(nvidia-smi --query-gpu=memory.free --format=csv,noheader -i "$CUDA_VISIBLE_DEVICES"))"
+pick_gpu
 
 fail=0
 for m in "$@"; do

@@ -4,7 +4,7 @@
 #   powershell -ExecutionPolicy Bypass -File road_geometry\lanecheck\lanecheck.ps1 -Pull    # kéo out/ + log đo + log train về server_results\lanecheck
 #   powershell -ExecutionPolicy Bypass -File road_geometry\lanecheck\lanecheck.ps1 -PullFigs  # kéo bộ ảnh báo cáo figs/ (lc.sh fig) về server_results\lanecheck\figs
 #   powershell -ExecutionPolicy Bypass -File road_geometry\lanecheck\lanecheck.ps1 -PullCkpt r13  # kéo checkpoint gọn (~550 MB, chỉ trọng số) về
-#                                                       server_results\paper_084_r6\ckpt_backup\<run> (render / đo lại được, không train tiếp được)
+#                                                       server_results\paper_084_r13\ckpt_backup\<run> (render / đo lại được, không train tiếp được)
 # Chạy đo trên server: bash ~/splatad_paper/lanecheck/lc.sh test | r13 | all | show
 #
 # Chỉ ghi vào ~/splatad_paper/lanecheck trên server (không đụng splatad_tools/, work/). Bạn chỉ gõ mật khẩu.
@@ -38,7 +38,7 @@ stty echo 2>/dev/null
 "@
 } elseif ($PullCkpt) {
     if ($PullCkpt -notmatch '^[A-Za-z0-9_]+$') { throw "Tên run lạ: $PullCkpt" }
-    $Dst = Join-Path $Repo "server_results\paper_084_r6\ckpt_backup"
+    $Dst = Join-Path $Repo "server_results\paper_084_r13\ckpt_backup"
     $Script = @"
 stty -echo 2>/dev/null
 cd ~/splatad_paper/lanecheck 2>/dev/null || { echo "LC_NO_DIR"; exit; }
@@ -56,7 +56,7 @@ stty echo 2>/dev/null
     if (Test-Path $Stage) { Remove-Item -Recurse -Force $Stage }
     New-Item -ItemType Directory -Force $Stage | Out-Null
     Copy-Item (Join-Path $Repo "road_geometry\splatad_tools\*.py") $Stage
-    Copy-Item (Join-Path $PSScriptRoot "lane_depth_check.py"), (Join-Path $PSScriptRoot "lane_center_check.py"), (Join-Path $PSScriptRoot "lane_viz.py"), (Join-Path $PSScriptRoot "gauss_strips.py"), (Join-Path $PSScriptRoot "diag.sh"),(Join-Path $PSScriptRoot "lc.sh"), (Join-Path $PSScriptRoot "train.sh"), (Join-Path $PSScriptRoot "ev.sh"), (Join-Path $PSScriptRoot "all.sh"),(Join-Path $PSScriptRoot "find_cfg.sh") $Stage
+    Copy-Item (Join-Path $PSScriptRoot "lane_depth_check.py"), (Join-Path $PSScriptRoot "lane_center_check.py"), (Join-Path $PSScriptRoot "lane_viz.py"), (Join-Path $PSScriptRoot "gauss_strips.py"), (Join-Path $PSScriptRoot "diag.sh"),(Join-Path $PSScriptRoot "lc.sh"), (Join-Path $PSScriptRoot "train.sh"), (Join-Path $PSScriptRoot "ev.sh"), (Join-Path $PSScriptRoot "all.sh"), (Join-Path $PSScriptRoot "find_cfg.sh"), (Join-Path $PSScriptRoot "common.sh") $Stage
     $Tgz = Join-Path $Tmp "bundle.tgz"
     Push-Location $Stage
     $WinTar = Join-Path $env:SystemRoot "System32/tar.exe"     # tar của Windows (không lấy nhầm tar của Git)
@@ -84,7 +84,7 @@ cd ~/splatad_paper/lanecheck 2>/dev/null || { echo "LC_NO_DIR"; exit; }
 rm -rf .pull .res.tgz; mkdir -p .pull
 [ -d out ] && cp -r out .pull/; [ -d eval ] && cp -r eval .pull/; [ -d viz ] && cp -r viz .pull/; cp log_*.txt .pull/ 2>/dev/null
 [ -d diag ] && mkdir -p .pull/diag && (cd diag && find . -type f ! -name '*.mp4' ! -path '*/stills/*' -exec cp --parents {} ../.pull/diag/ \;)
-for w in ~/splatad_paper/work/paper_084_r6*; do
+for w in ~/splatad_paper/work/paper_084_r13*; do
   [ -d "`$w/logs" ] || continue; b=`$(basename "`$w"); mkdir -p ".pull/train/`$b"
   for d in "`$w"/logs/*/; do r=`$(basename "`$d"); mkdir -p ".pull/train/`$b/`$r"; cp "`$d"e2_log.jsonl "`$d"e2_config.json ".pull/train/`$b/`$r/" 2>/dev/null; done
   for f in "`$w"/logs/train_*.log; do [ -f "`$f" ] || continue

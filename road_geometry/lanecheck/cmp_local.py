@@ -2,7 +2,8 @@ r"""Dựng bảng so sánh base / r1 / model mới TRÊN MÁY (không cần serv
 
     python road_geometry\lanecheck\cmp_local.py r13
 
-base, r1: server_results\paper_084\diag\<m> (kết quả cũ của paper_run.py, cùng số trong docs/03_rang_buoc_do_sau_hinh_hoc_mat_duong_splatad.md).
+base, r1: server_results\paper_084_r13\diag\<m> (paper_run.py, mã hiện tại) nếu đã kéo về, không thì
+server_results\paper_084\diag\<m> (lần chạy cũ, số trong docs/03_rang_buoc_do_sau_hinh_hoc_mat_duong_splatad.md).
 Model mới: server_results\lanecheck\diag\<m> (diag.sh + lanecheck.ps1 -Pull).
 Ra: server_results\lanecheck\diag\compare_full\ : compare.md (e2_compare), flatness.md, nvs_check.md.
 (Bảng Gaussian theo dải đã gồm base, r1 sẵn: server_results\lanecheck\diag\compare\gaussian_theo_dai.txt.)
@@ -14,7 +15,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]   # thư mục gốc repo (chứa server_results/)
 T = ROOT / "road_geometry" / "splatad_tools"
-OLD = ROOT / "server_results" / "paper_084"
+OLD = next((p for p in (ROOT / "server_results" / "paper_084_r13", ROOT / "server_results" / "paper_084")
+            if (p / "diag" / "base" / "summary.csv").exists()), ROOT / "server_results" / "paper_084")
 NEW = ROOT / "server_results" / "lanecheck" / "diag"
 OUT = NEW / "compare_full"
 env = dict(os.environ, PYTHONIOENCODING="utf-8")

@@ -38,6 +38,7 @@ import json
 import os
 import sys
 import time
+from copy import deepcopy
 from pathlib import Path
 
 import numpy as np
@@ -209,10 +210,11 @@ class E2:
         self.e3_last = None       # thống kê E3 của bước gần nhất được ghi log
         self.vc_log = {"n": 0, "loss": 0.0, "far15": 0.0, "near15": 0.0, "px": 0, "shift": 0.0, "fail": 0}
         self.vc_err = None
-        self.vc_fail_total = 0
+        self.vc_ok = 0            # số lần camera ảo chạy được (tổng)
+        self.vc_fail_total = 0    # số lần camera ảo lỗi (tổng)
         # RNG riêng cho camera ảo (--vc-seed >= 0): không tiêu số ngẫu nhiên của RNG chung (chọn ảnh train, nhiễu MCMC),
         # để run có và không có camera ảo chỉ khác nhau đúng ở loss VC. -1 = dùng RNG chung như r13 đã train.
-        seed = int(getattr(cfg, "vc_seed", -1))
+        seed = int(cfg.vc_seed)
         self.vc_gen = torch.Generator().manual_seed(seed) if seed >= 0 else None
         self.frame_gap = None     # world_frame_gap đo ở bước train đầu tiên (--e2-dstar-pose viewmat)
         self.vm_missing = 0       # số bước muốn D* theo viewmat nhưng không bắt được viewmat (dùng tạm c2w dataset)
@@ -241,7 +243,7 @@ class E2:
         bản đồ RoadPrior (đã nâng cho khớp lidar mặt đường), cùng bề mặt với loss hình học. Chưa có RoadPrior (lúc bỏ
         phiếu ô đường, hoặc run chỉ bật loss độ sâu) hoặc --e2-dstar-offset False (r1, r13 đã train): GroundPrior.hm
         (phân vị 10%, thấp hơn lidar mặt đường ~1,2 cm)."""
-        if getattr(self.cfg, "dstar_offset", False) and self.road is not None:
+        if self.cfg.dstar_offset and self.road is not None:
             if device is not None and self.road.device != device:
                 self.road.to(device)
             return self.road.hm
@@ -294,7 +296,7 @@ class E2:
         if w <= 0:
             return None
         pred = depth[..., 0] if depth.dim() == 3 else depth
-        if getattr(self.cfg, "dstar_pose", "c2w") == "viewmat" and vm is None:
+        if self.cfg.dstar_pose == "viewmat" and vm is None:
             self.vm_missing += 1
             if self.vm_missing in (1, 100, 10000):
                 print(f"[E2] CẢNH BÁO: --e2-dstar-pose viewmat nhưng không bắt được viewmat ({self.vm_missing} lần), "
@@ -340,7 +342,7 @@ class E2:
                         "vc_px": V["px"] / n, "vc_abs_shift_m": V["shift"] / n, "vc_fail": V["fail"],
                         "vc_fail_total": self.vc_fail_total})
             tries = V["n"] + V["fail"]
-            max_frac = float(getattr(self.cfg, "vc_max_fail_frac", 1.0))
+            max_frac = float(self.cfg.vc_max_fail_frac)
             if tries >= 20 and V["fail"] > max_frac * tries:
                 abort = (f"[VC] {V['fail']}/{tries} lần render camera ảo lỗi trong {self.cfg.log_every} bước gần nhất "
                          f"(> {100 * max_frac:.0f}%, --vc-max-fail-frac): {self.vc_err}. Dừng train để không ra một run "
@@ -571,7 +573,7 @@ def build_road_prior(e2, prior, lidar_pts, cfg, device):
 
 def extent_term(log_scales, cfg):
     """Phạt 2 trục LỚN vượt e3_extent_max (m), trung bình trên các hạt đưa vào."""
-    ext_max = float(np.log(getattr(cfg, "e3_extent_max", 0.10)))
+    ext_max = float(np.log(cfg.e3_extent_max))
     return torch.relu(log_scales.sort(-1).values[:, 1:] - ext_max).mean()
 
 
@@ -623,7 +625,7 @@ def install(cfg):
             t0 = time.time()
             rp = build_road_prior(self._e2, prior.to(dev), pts, cfg, dev)
             self._e2.road = rp
-            if getattr(cfg, "dstar_offset", False):
+            if cfg.dstar_offset:
                 self._e2.cache = {}      # D* lúc bỏ phiếu ô đường tính trên bản đồ chưa nâng -> tính lại trên bản đồ RoadPrior
             inf = rp.info
             print(f"[E3] mặt đường: {inf['n_road_cells']:,} ô đường ({inf['road_area_m2']:.0f} m²) từ {inf['images_used']} ảnh; "
@@ -654,7 +656,7 @@ def install(cfg):
         md = camera.metadata or {}
         self._e2_cam = md.get("cam_idx")
         self._e2_vm = None
-        if getattr(cfg, "dstar_pose", "c2w") != "viewmat" or not cfg.depth_loss:
+        if cfg.dstar_pose != "viewmat" or not cfg.depth_loss:
             return orig_cam(self, camera)
         # --e2-dstar-pose viewmat: ghi lại viewmat của lời gọi rasterization camera (không đổi gì khác) để D* đi từ
         # đúng camera gsplat đã render
@@ -725,7 +727,6 @@ def install(cfg):
         w = cfg.vc * e2.ramp(step)
         if w <= 0 or cam_idx is None or e2.road is None or step % max(cfg.vc_every, 1):
             return None
-        from copy import deepcopy
         dev = self.means.device
         i = int(cam_idx)
         cam = deepcopy(e2.cams[i:i + 1]).to(dev)
@@ -759,7 +760,7 @@ def install(cfg):
         V["near15"] += st["near15"]
         V["px"] += st["n"]
         V["shift"] += abs(sh)
-        e2.vc_ok = getattr(e2, "vc_ok", 0) + 1
+        e2.vc_ok += 1
         return w * loss
 
     def get_loss_dict(self, outputs, batch, metrics_dict=None):
@@ -779,8 +780,8 @@ def install(cfg):
             except Exception as ex:      # noqa: BLE001
                 e2.vc_log["fail"] += 1
                 e2.vc_err = f"{type(ex).__name__}: {ex}"[:300]
-                e2.vc_fail_total = getattr(e2, "vc_fail_total", 0) + 1
-                if getattr(e2, "vc_ok", 0) == 0 and e2.vc_fail_total >= 5:
+                e2.vc_fail_total += 1
+                if e2.vc_ok == 0 and e2.vc_fail_total >= 5:
                     raise          # hỏng ngay từ đầu -> dừng train, đừng chạy 70 phút vô ích
                 l = None
             if l is not None:

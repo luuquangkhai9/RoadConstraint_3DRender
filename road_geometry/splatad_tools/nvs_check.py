@@ -1,6 +1,6 @@
 """Phép đo bổ sung KHÔNG cần train (vòng cuối, docs/03_rang_buoc_do_sau_hinh_hoc_mat_duong_splatad.md): chạy trên frame EVAL của model đã train.
 
-  A. Độ sâu render (ED) so với ĐIỂM LIDAR THẬT, không qua bản đồ độ cao (giả thuyết H7 của docs/02):
+  A. Độ sâu render (ED) so với ĐIỂM LIDAR THẬT, không qua bản đồ độ cao (kiểm chứng độc lập với D*, docs/03 mục 6.3):
        - pandar64: lần quét EVAL cùng thời điểm (model không thấy khi train);
        - pandargt: lidar PandarGT hướng trước (không bao giờ dùng khi train).
      Chia lớp điểm: road (ô đường, cách mặt đất ≤ 0,15 m) | off (mặt đất ngoài đường) | above (cao hơn mặt đất > 0,3 m).
